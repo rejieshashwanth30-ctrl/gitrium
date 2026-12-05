@@ -5,6 +5,7 @@ import { syncUserGitHubData } from "@/lib/ingestion/githubIngestion";
 import { computeUserSkills } from "@/lib/analysis/skillAnalysis";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   try {
@@ -127,12 +128,17 @@ export async function POST() {
     return NextResponse.json({
       success: true,
       status: syncResult.status,
+      syncedAt: syncResult.syncedAt,
+      coverage: syncResult.coverage,
       repositoriesCount: syncResult.repositoriesCount,
       commitsCount: syncResult.commitsCount,
       pullRequestsCount: syncResult.pullRequestsCount,
       technologiesCount: syncResult.technologiesCount,
       updatedSkillsCount,
-      message: `Synchronized ${syncResult.repositoriesCount} repositories, ${syncResult.commitsCount} commits, and ${syncResult.pullRequestsCount} pull requests.`,
+      message:
+        syncResult.status === "PARTIAL"
+          ? `Partially synchronized ${syncResult.repositoriesCount} repositories (${syncResult.errors?.[0] || "some items skipped"}).`
+          : `Synchronized ${syncResult.repositoriesCount} repositories, ${syncResult.commitsCount} commits, and ${syncResult.pullRequestsCount} pull requests.`,
       syncResult,
     });
   } catch (error: any) {

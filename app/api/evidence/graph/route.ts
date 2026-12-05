@@ -26,24 +26,11 @@ export async function GET() {
       const graph = await generateUserEvidenceGraph(profile.id);
       return NextResponse.json({ graph });
     } catch (dbErr) {
-      console.warn("Evidence graph DB query fallback:", dbErr);
-      return NextResponse.json({
-        graph: {
-          nodes: [
-            {
-              id: `node-dev-${profile.id}`,
-              type: "developer",
-              label: profile.displayName,
-              subLabel: `@${profile.githubUsername || profile.username}`,
-              metric: "0 Repos Audited",
-              group: "root",
-              status: "verified",
-            },
-          ],
-          edges: [],
-        },
-        isPending: true,
-      });
+      console.warn("Evidence graph DB query error:", dbErr instanceof Error ? dbErr.message : String(dbErr));
+      return NextResponse.json(
+        { error: "Database temporarily unavailable. Please retry.", isDatabaseError: true },
+        { status: 503 }
+      );
     }
   } catch (error) {
     console.error("Evidence Graph API error:", error);

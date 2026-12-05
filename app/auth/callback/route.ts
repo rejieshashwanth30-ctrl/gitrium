@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile, invalidateUserProfileCache } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
-import { encryptToken } from "@/lib/security/encryption";
+import { decryptToken, encryptToken } from "@/lib/security/encryption";
 import { verifyGitHubAccessToken } from "@/lib/github/verifyToken";
 
 export const dynamic = "force-dynamic";
@@ -95,19 +95,23 @@ export async function GET(request: Request) {
         if (verification.valid && verification.user) {
           console.log(`[GITHUB_OAUTH] [${requestId}] Verified GitHub identity @${verification.user.login} (ID: ${verification.user.id})`);
 
-          // Safe ownership check: prevent taking over an account bound to another user
+          // Safe ownership check: prevent taking over an active account bound to another user
           const existingAccount = await prisma.gitHubAccount.findUnique({
             where: { githubId: verification.user.id },
           });
 
           if (existingAccount && existingAccount.userId !== profile.id) {
-            console.warn(`[GITHUB_OAUTH] [${requestId}] GitHub ID ${verification.user.id} is already linked to user profile ${existingAccount.userId}`);
+            console.warn(`[GITHUB_OAUTH] [${requestId}] GitHub ID ${verification.user.id} is already linked to another profile`);
             return NextResponse.redirect(
               `${origin}/github-connect?error=GITHUB_ACCOUNT_ALREADY_LINKED&error_description=This+GitHub+account+is+already+linked+to+another+Gitrium+user.&request_id=${requestId}`
             );
           }
 
           const encryptedToken = encryptToken(providerToken);
+          const grantedScope =
+            verification.scopes && verification.scopes.length > 0
+              ? verification.scopes.join(",")
+              : "read:user,user:email,repo";
 
           // Atomic transaction: upsert account, update user profile, and record pending SyncRun
           await prisma.$transaction(async (tx) => {
@@ -119,6 +123,7 @@ export async function GET(request: Request) {
                 profileUrl: `https://github.com/${verification.user!.login}`,
                 avatarUrl: verification.user!.avatarUrl || null,
                 accessToken: encryptedToken,
+                scope: grantedScope,
                 connectionStatus: "connected",
                 updatedAt: new Date(),
               },
@@ -129,6 +134,7 @@ export async function GET(request: Request) {
                 profileUrl: `https://github.com/${verification.user!.login}`,
                 avatarUrl: verification.user!.avatarUrl || null,
                 accessToken: encryptedToken,
+                scope: grantedScope,
                 connectionStatus: "connected",
               },
             });
@@ -151,12 +157,13 @@ export async function GET(request: Request) {
             });
           });
 
+          invalidateUserProfileCache(data.user.id);
           invalidateUserProfileCache(profile.id);
 
           console.log(`[GITHUB_OAUTH] [${requestId}] Successfully connected @${verification.user.login}. Redirecting to ${next}`);
           return NextResponse.redirect(`${origin}${next}`);
         } else {
-          console.error(`[GITHUB_OAUTH] [${requestId}] Token verification failed: ${verification.error} - ${verification.errorMessage}`);
+          console.error(`[GITHUB_OAUTH] [${requestId}] Token verification failed: ${verification.error}`);
           const errCategory =
             verification.error === "RATE_LIMITED"
               ? "GITHUB_RATE_LIMITED"
@@ -171,23 +178,46 @@ export async function GET(request: Request) {
       } else {
         // Provider token was not attached in this session exchange.
         // This occurs when:
-        // A) The user clicked an EMAIL SIGNUP CONFIRMATION link (e.g. from their confirmation email)
+        // A) The user clicked an EMAIL SIGNUP CONFIRMATION link
         // B) The user signed in via magic link or password recovery
-        // C) The user is re-establishing their Supabase session
-        console.log(`[AUTH_CALLBACK] [${requestId}] No provider_token in session exchange. Verifying session state for user ${profile.id}...`);
+        // C) OAuth returned without a fresh GitHub provider_token
+        console.log(`[AUTH_CALLBACK] [${requestId}] No provider_token in session exchange. Verifying stored connection for user ${profile.id}...`);
 
-        // Check if an existing connected valid GitHub account exists for this profile
         const existingAccount = await prisma.gitHubAccount.findUnique({
           where: { userId: profile.id },
         });
 
         if (existingAccount?.accessToken && existingAccount.connectionStatus === "connected") {
-          console.log(`[AUTH_CALLBACK] [${requestId}] Existing active connected GitHub account confirmed. Redirecting to ${next}`);
-          return NextResponse.redirect(`${origin}${next}`);
+          const decrypted = decryptToken(existingAccount.accessToken);
+          const recheck = await verifyGitHubAccessToken(decrypted);
+          if (recheck.valid) {
+            console.log(`[AUTH_CALLBACK] [${requestId}] Existing connected GitHub token verified. Redirecting to ${next}`);
+            return NextResponse.redirect(`${origin}${next}`);
+          }
+          // Stored token is no longer valid — mark disconnected and prompt reconnect
+          await prisma.gitHubAccount.update({
+            where: { userId: profile.id },
+            data: { connectionStatus: "expired", accessToken: null, updatedAt: new Date() },
+          });
+          await prisma.userProfile.update({
+            where: { id: profile.id },
+            data: { githubConnected: false, updatedAt: new Date() },
+          });
+          invalidateUserProfileCache(data.user.id);
+          return NextResponse.redirect(
+            `${origin}/github-connect?error=GITHUB_TOKEN_EXPIRED&request_id=${requestId}`
+          );
+        }
+
+        // If the user explicitly requested /select-repositories without a GitHub token, surface missing token error
+        if (next === "/select-repositories" && searchParams.get("next")) {
+          return NextResponse.redirect(
+            `${origin}/github-connect?error=GITHUB_TOKEN_MISSING&request_id=${requestId}`
+          );
         }
 
         // Email confirmed / session verified: redirect to GitHub connect step cleanly
-        console.log(`[AUTH_CALLBACK] [${requestId}] Email session verified for ${profile.email}. Redirecting to github-connect.`);
+        console.log(`[AUTH_CALLBACK] [${requestId}] Session verified. Redirecting to github-connect.`);
         return NextResponse.redirect(`${origin}/github-connect?confirmed=true&email_verified=true`);
       }
     } catch (err: any) {
@@ -197,12 +227,22 @@ export async function GET(request: Request) {
       });
 
       let errCategory = "OAUTH_CALLBACK_ERROR";
-      if (err?.code === "P2021") errCategory = "DATABASE_SCHEMA_MISSING";
-      else if (err?.code === "P1001") errCategory = "DATABASE_UNREACHABLE";
-      else if (err?.code === "P1008") errCategory = "DATABASE_TIMEOUT";
-      else if (err?.code === "P1000") errCategory = "DATABASE_AUTH_FAILED";
+      let safeMessage = "Unexpected error during authorization callback.";
+      if (err?.code === "P2021") {
+        errCategory = "DATABASE_SCHEMA_MISSING";
+        safeMessage = "Database schema is not initialized.";
+      } else if (err?.code === "P1001") {
+        errCategory = "DATABASE_UNREACHABLE";
+        safeMessage = "Unable to reach PostgreSQL database.";
+      } else if (err?.code === "P1008") {
+        errCategory = "DATABASE_TIMEOUT";
+        safeMessage = "Database connection timed out.";
+      } else if (err?.code === "P1000") {
+        errCategory = "DATABASE_AUTH_FAILED";
+        safeMessage = "Database authentication failed.";
+      }
 
-      const desc = encodeURIComponent(err?.message || "Unexpected error during authorization callback");
+      const desc = encodeURIComponent(safeMessage);
       return NextResponse.redirect(
         `${origin}/github-connect?error=${errCategory}&error_description=${desc}&request_id=${requestId}`
       );

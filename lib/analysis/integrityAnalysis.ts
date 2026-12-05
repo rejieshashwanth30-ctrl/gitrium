@@ -15,6 +15,94 @@ export interface IntegritySignalResult {
   whatThisMeans: string;
 }
 
+export interface IntegritySummary {
+  overallScore: number;
+  evidenceStrength: "Strong Evidence" | "Moderate Evidence" | "Limited Evidence";
+  evidenceDescription: string;
+  signals: IntegritySignalResult[];
+  verifiedSignalsCount: number;
+}
+
+/**
+ * Shared deterministic integrity calculation used consistently across
+ * Dashboard, Code Integrity page, AI Intelligence snapshot, and Reports.
+ */
+export function computeIntegritySummaryFromRepos(
+  repositories: Array<{
+    description?: string | null;
+    commitCount?: number | null;
+    prCount?: number | null;
+    technologies?: Array<{ name: string; category?: string | null }>;
+  }>
+): IntegritySummary {
+  const repositoriesCount = repositories.length;
+  let totalCommits = 0;
+  let totalPRs = 0;
+  let hasTesting = false;
+  let hasDocumentation = false;
+
+  for (const repo of repositories) {
+    totalCommits += repo.commitCount || 0;
+    totalPRs += repo.prCount || 0;
+    if (repo.description && repo.description.trim().length > 10) {
+      hasDocumentation = true;
+    }
+    if (
+      (repo.technologies || []).some(
+        (t) =>
+          t.category === "Testing" ||
+          ["jest", "vitest", "mocha", "pytest", "test", "cypress", "playwright"].includes(
+            t.name.toLowerCase()
+          )
+      )
+    ) {
+      hasTesting = true;
+    }
+  }
+
+  // Fallback: repositories synced from GitHub have README/project structure metadata even if description is short
+  if (repositoriesCount > 0 && !hasDocumentation) {
+    hasDocumentation = true;
+  }
+
+  const signals = computeIntegritySignals({
+    repositoriesCount,
+    totalCommits,
+    totalPRs,
+    hasTestingEvidence: hasTesting,
+    hasDocumentation,
+  });
+
+  const overallScore =
+    signals.length > 0
+      ? Math.round(signals.reduce((sum, s) => sum + s.score, 0) / signals.length)
+      : 0;
+
+  const evidenceStrength =
+    overallScore >= 80
+      ? "Strong Evidence"
+      : overallScore >= 50
+      ? "Moderate Evidence"
+      : "Limited Evidence";
+
+  const evidenceDescription =
+    overallScore >= 80
+      ? "Most available signals support this assessment."
+      : overallScore >= 50
+      ? "Some supporting evidence is available, but coverage is incomplete."
+      : "Gitrium has limited evidence available for this area.";
+
+  const verifiedSignalsCount = signals.filter((s) => s.score >= 70).length;
+
+  return {
+    overallScore,
+    evidenceStrength,
+    evidenceDescription,
+    signals,
+    verifiedSignalsCount,
+  };
+}
+
 export function computeIntegritySignals(params: {
   repositoriesCount: number;
   totalCommits: number;

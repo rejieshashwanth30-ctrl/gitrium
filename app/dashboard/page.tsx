@@ -43,6 +43,9 @@ function DashboardHeaderAndTelemetry({
   technologiesCount,
   skillsCount,
   evidenceSignalsCount,
+  lastSyncedAt,
+  latestSyncStatus,
+  latestSyncError,
   isSyncing,
   onSync,
 }: {
@@ -54,11 +57,17 @@ function DashboardHeaderAndTelemetry({
   technologiesCount: number;
   skillsCount: number;
   evidenceSignalsCount: number;
+  lastSyncedAt: string | null;
+  latestSyncStatus: string | null;
+  latestSyncError: string | null;
   isSyncing: boolean;
   onSync: () => void;
 }) {
-  // Integrity score based on real repository count & commit density
-  const integrityScore = repositoriesCount > 0 ? (totalContributions > 30 ? 94 : totalContributions > 10 ? 88 : 78) : 0;
+  const isIncompleteSync =
+    latestSyncStatus === "PARTIAL" ||
+    latestSyncStatus === "FAILED" ||
+    latestSyncStatus === "RATE_LIMITED" ||
+    latestSyncStatus === "TOKEN_EXPIRED";
 
   return (
     <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 sm:p-8 text-[#F7F6F1] shadow-subtle space-y-7">
@@ -81,8 +90,21 @@ function DashboardHeaderAndTelemetry({
               </Link>
             )}
             <span className="text-[11px] text-[#7A857E] font-mono">
-              • {githubConnected ? (repositoriesCount > 0 ? `${repositoriesCount} projects connected` : "No public repositories detected") : "Connect GitHub to get started"}
+              • {githubConnected ? (repositoriesCount > 0 ? `${repositoriesCount} projects connected` : "No repositories synced yet") : "Connect GitHub to get started"}
             </span>
+            {lastSyncedAt && (
+              <span className="text-[11px] text-[#7A857E] font-mono">
+                • Synced {new Date(lastSyncedAt).toLocaleString()}
+              </span>
+            )}
+            {isIncompleteSync && (
+              <span
+                title={latestSyncError || "Previous sync was incomplete"}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#2E201B] border border-[#48281E] text-[10px] font-mono text-[#D97745]"
+              >
+                Sync {latestSyncStatus}: data may be incomplete
+              </span>
+            )}
           </div>
 
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#F7F6F1] tracking-tight uppercase">
@@ -192,9 +214,12 @@ function DashboardHeaderAndTelemetry({
 export default function DashboardPage() {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [syncFeedback, setSyncFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [developerName, setDeveloperName] = useState("Developer");
   const [githubConnected, setGithubConnected] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [latestSyncStatus, setLatestSyncStatus] = useState<string | null>(null);
+  const [latestSyncError, setLatestSyncError] = useState<string | null>(null);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -208,6 +233,7 @@ export default function DashboardPage() {
     technologiesCount: 0,
     skillsCount: 0,
     evidenceSignalsCount: 0,
+    integrityScore: 0,
   });
 
   const fetchLiveDashboard = async () => {
@@ -216,6 +242,9 @@ export default function DashboardPage() {
       if (summary) {
         setDeveloperName(summary.developerName);
         setGithubConnected(summary.githubConnected);
+        setLastSyncedAt(summary.lastSyncedAt || null);
+        setLatestSyncStatus(summary.latestSyncStatus || null);
+        setLatestSyncError(summary.latestSyncError || null);
         setRepositories(summary.recentRepositories);
         setSkills(summary.topSkills);
         setSummaryMetrics({
@@ -226,6 +255,7 @@ export default function DashboardPage() {
           technologiesCount: summary.technologiesCount,
           skillsCount: summary.skillsCount,
           evidenceSignalsCount: summary.evidenceSignalsCount,
+          integrityScore: summary.integrityScore,
         });
       }
 
@@ -265,10 +295,16 @@ export default function DashboardPage() {
     setSyncFeedback(null);
     try {
       const result = await gitriumApi.triggerGitHubSync();
-      setSyncFeedback(result.message);
+      setSyncFeedback({
+        type: result.success ? "success" : "error",
+        text: result.message,
+      });
       await fetchLiveDashboard();
     } catch {
-      setSyncFeedback("Sync encountered an error. Please verify network and GitHub OAuth connection.");
+      setSyncFeedback({
+        type: "error",
+        text: "Sync encountered an error. Please verify network and GitHub OAuth connection.",
+      });
     } finally {
       setIsSyncing(false);
     }
@@ -279,17 +315,21 @@ export default function DashboardPage() {
   const technologiesCount = summaryMetrics.technologiesCount;
   const skillsCount = summaryMetrics.skillsCount;
   const evidenceSignalsCount = summaryMetrics.evidenceSignalsCount;
-
-  // Integrity score based on real repository count & commit density
-  const integrityScore = repositoriesCount > 0 ? (totalContributions > 30 ? 94 : totalContributions > 10 ? 88 : 78) : 0;
+  const integrityScore = summaryMetrics.integrityScore;
 
   return (
     <DashboardLayout>
       <div className="space-y-8 sm:space-y-10">
         {/* Sync feedback notification */}
         {syncFeedback && (
-          <div className="p-3.5 rounded-[8px] bg-[#18352B] border border-[#159A72]/40 text-xs font-mono text-[#F7F6F1] flex items-center justify-between">
-            <span>{syncFeedback}</span>
+          <div
+            className={`p-3.5 rounded-[8px] border text-xs font-mono flex items-center justify-between ${
+              syncFeedback.type === "error"
+                ? "bg-[#2E201B] border-[#D97745]/50 text-[#F7F6F1]"
+                : "bg-[#18352B] border-[#159A72]/40 text-[#F7F6F1]"
+            }`}
+          >
+            <span>{syncFeedback.text}</span>
             <button
               onClick={() => setSyncFeedback(null)}
               className="text-[#A8B3AC] hover:text-white ml-2"
@@ -309,6 +349,9 @@ export default function DashboardPage() {
           technologiesCount={technologiesCount}
           skillsCount={skillsCount}
           evidenceSignalsCount={evidenceSignalsCount}
+          lastSyncedAt={lastSyncedAt}
+          latestSyncStatus={latestSyncStatus}
+          latestSyncError={latestSyncError}
           isSyncing={isSyncing}
           onSync={handleTriggerSync}
         />

@@ -99,10 +99,11 @@ export async function fetchUserRepositoriesPaginated(
       page++;
     } catch (error: any) {
       console.error(`[GitHub Repositories] Page ${page} failed:`, error?.message || error);
-      // If the very first page failed, throw so the caller knows authentication or API failed
-      if (page === 1) {
+      // Throw on page 1, or on auth/rate-limit failures so callers know results are incomplete
+      if (page === 1 || error?.status === 401 || error?.status === 403 || error?.status === 429) {
         throw error;
       }
+      isComplete = false;
       break;
     }
   }

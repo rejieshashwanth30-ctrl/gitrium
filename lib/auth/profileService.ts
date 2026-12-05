@@ -27,18 +27,35 @@ interface CacheEntry {
 const profileCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 30_000; // 30 seconds
 
-export function invalidateUserProfileCache(userId?: string) {
-  if (userId) {
-    profileCache.delete(userId);
-  } else {
+export function invalidateUserProfileCache(idOrUserId?: string) {
+  if (!idOrUserId) {
     profileCache.clear();
+    return;
   }
+  profileCache.delete(idOrUserId);
+  profileCache.forEach((entry, key) => {
+    if (entry.profile.id === idOrUserId || entry.profile.userId === idOrUserId) {
+      profileCache.delete(key);
+    }
+  });
+}
+
+async function resolveUniqueUsername(base: string, supabaseUserId: string): Promise<string> {
+  const sanitized = base.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase() || `dev_${supabaseUserId.slice(0, 8)}`;
+  const existing = await prisma.userProfile.findUnique({
+    where: { username: sanitized },
+    select: { userId: true },
+  });
+  if (!existing || existing.userId === supabaseUserId) {
+    return sanitized;
+  }
+  return `${sanitized}_${supabaseUserId.slice(0, 6).toLowerCase()}`;
 }
 
 /**
  * Self-healing profile resolver:
  * Guarantees that every authenticated Supabase user has a corresponding
- * Gitrium profile in the database without throwing onboarding errors.
+ * Gitrium profile in the database without returning forged fallback IDs.
  */
 export async function ensureUserProfile(supabaseUser: User): Promise<UserProfileData | null> {
   if (!supabaseUser || !supabaseUser.id) return null;
@@ -61,21 +78,24 @@ export async function ensureUserProfile(supabaseUser: User): Promise<UserProfile
 
     // Derive initial profile information from metadata or email
     const metadata = supabaseUser.user_metadata || {};
-    const email = supabaseUser.email || `${supabaseUser.id}@gitrium.dev`;
-    const defaultUsername =
+    const email = supabaseUser.email || `${supabaseUser.id}@gitrium.local`;
+    const baseUsername =
       metadata.user_name ||
       metadata.preferred_username ||
-      email.split("@")[0].replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase() ||
+      email.split("@")[0] ||
       `dev_${supabaseUser.id.substring(0, 8)}`;
+
+    const uniqueUsername = await resolveUniqueUsername(baseUsername, supabaseUser.id);
 
     const displayName =
       metadata.full_name ||
+      metadata.display_name ||
       metadata.name ||
-      defaultUsername.charAt(0).toUpperCase() + defaultUsername.slice(1);
+      uniqueUsername.charAt(0).toUpperCase() + uniqueUsername.slice(1);
 
     const avatarUrl = metadata.avatar_url || null;
 
-    // Safe upsert to handle potential concurrent requests
+    // Safe upsert to handle concurrent requests; never pre-mark githubConnected until token verified
     const profile = await prisma.userProfile.upsert({
       where: { userId: supabaseUser.id },
       update: {
@@ -84,12 +104,12 @@ export async function ensureUserProfile(supabaseUser: User): Promise<UserProfile
       },
       create: {
         userId: supabaseUser.id,
-        username: defaultUsername,
+        username: uniqueUsername,
         displayName,
         email,
         avatarUrl,
-        githubUsername: metadata.user_name || null,
-        githubConnected: !!metadata.user_name,
+        githubUsername: null,
+        githubConnected: false,
         isVerified: false,
         tier: "Free",
       },
@@ -98,24 +118,8 @@ export async function ensureUserProfile(supabaseUser: User): Promise<UserProfile
     profileCache.set(supabaseUser.id, { profile, expiresAt: Date.now() + CACHE_TTL_MS });
     return profile;
   } catch (error) {
-    console.error("Profile resolution error (fallback active):", error);
-    // Return a safe memory profile if database connection is pending/unreachable
-    return {
-      id: supabaseUser.id,
-      userId: supabaseUser.id,
-      username: supabaseUser.email?.split("@")[0] || "developer",
-      displayName: supabaseUser.user_metadata?.full_name || "Gitrium Developer",
-      email: supabaseUser.email || "",
-      avatarUrl: supabaseUser.user_metadata?.avatar_url || null,
-      bio: null,
-      location: null,
-      website: null,
-      company: null,
-      githubUsername: supabaseUser.user_metadata?.user_name || null,
-      githubConnected: !!supabaseUser.user_metadata?.user_name,
-      isVerified: true,
-      tier: "Free",
-    };
+    console.error("Profile resolution error:", error instanceof Error ? error.message : String(error));
+    return null;
   }
 }
 

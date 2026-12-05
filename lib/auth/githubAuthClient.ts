@@ -36,6 +36,12 @@ export async function initiateGitHubConnect(callbackPath = "/select-repositories
       }
 
       if (linkError) {
+        const lowerMsg = linkError.message.toLowerCase();
+        if (lowerMsg.includes("already") || lowerMsg.includes("identity_already_exists")) {
+          throw new Error(
+            "This GitHub account is already linked to another Gitrium user. Please sign in directly with GitHub or use a different GitHub account."
+          );
+        }
         console.warn("[OAuth Client] linkIdentity notice, falling back to signInWithOAuth:", linkError.message);
       }
     }

@@ -24,10 +24,10 @@ export async function GET() {
 
     const profile = await ensureUserProfile(user);
     if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+      return NextResponse.json({ error: "Profile unavailable" }, { status: 503 });
     }
 
-    // Fetch user's selected repositories with their commits (fallback to all user repositories)
+    // Fetch user's selected repositories with their commits and pull requests (fallback to all user repositories)
     let repositories = await prisma.repository.findMany({
       where: {
         userId: profile.id,
@@ -42,6 +42,7 @@ export async function GET() {
         pullRequests: {
           select: {
             id: true,
+            createdAt: true,
           },
         },
       },
@@ -61,14 +62,15 @@ export async function GET() {
           pullRequests: {
             select: {
               id: true,
+              createdAt: true,
             },
           },
         },
       });
     }
 
-    // Aggregate commits by date string (YYYY-MM-DD)
-    const commitDateMap: Record<string, number> = {};
+    // Aggregate commits and PRs by UTC date string (YYYY-MM-DD)
+    const activityDateMap: Record<string, number> = {};
     let totalCommits = 0;
     let totalPRs = 0;
 
@@ -78,19 +80,26 @@ export async function GET() {
 
       for (const commit of repo.commits) {
         const dateKey = new Date(commit.authorDate).toISOString().slice(0, 10);
-        commitDateMap[dateKey] = (commitDateMap[dateKey] || 0) + 1;
+        activityDateMap[dateKey] = (activityDateMap[dateKey] || 0) + 1;
+      }
+
+      for (const pr of repo.pullRequests) {
+        const dateKey = new Date(pr.createdAt).toISOString().slice(0, 10);
+        activityDateMap[dateKey] = (activityDateMap[dateKey] || 0) + 1;
       }
     }
 
-    // Build 52-week (364 days) calendar dataset
-    const today = new Date();
+    // Build 52-week (364 days) UTC calendar dataset consistently across timezones
+    const now = new Date();
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
     const heatmapDays: Array<{ date: string; count: number; level: number }> = [];
+    let windowContributions = 0;
 
     for (let i = 363; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().slice(0, 10);
-      const count = commitDateMap[dateStr] || 0;
+      const dateStr = new Date(todayUtcMs - i * ONE_DAY_MS).toISOString().slice(0, 10);
+      const count = activityDateMap[dateStr] || 0;
+      windowContributions += count;
 
       // Map count to color intensity level (0 to 4)
       let level = 0;
@@ -138,6 +147,7 @@ export async function GET() {
       totalCommits,
       totalPRs,
       totalContributions: totalCommits + totalPRs,
+      windowContributions,
       currentStreak: streak,
       heatmapDays,
       distribution,

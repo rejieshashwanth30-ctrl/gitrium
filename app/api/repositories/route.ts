@@ -81,8 +81,11 @@ export async function GET(request: Request) {
 
       return NextResponse.json({ repositories });
     } catch (dbErr) {
-      console.warn("Database repositories query fallback:", dbErr);
-      return NextResponse.json({ repositories: [], isPending: true });
+      console.warn("Database repositories query error:", dbErr instanceof Error ? dbErr.message : String(dbErr));
+      return NextResponse.json(
+        { error: "Database temporarily unavailable. Please retry.", isDatabaseError: true },
+        { status: 503 }
+      );
     }
   } catch (error) {
     console.error("Repositories API error:", error);

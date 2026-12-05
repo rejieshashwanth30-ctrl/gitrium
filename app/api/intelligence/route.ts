@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 import {
   EvidenceSnapshot,
   StructuredAIInsights,
@@ -94,12 +95,8 @@ async function buildEvidenceSnapshot(userId: string, profile: any): Promise<Evid
     orderBy: { proficiencyScore: "desc" },
   });
 
-  // Query integrity score from DeveloperAnalysis
-  const devAnalysis = await prisma.developerAnalysis.findUnique({
-    where: { userId },
-    select: { overallIntegrityScore: true },
-  });
-  const integrityScore = devAnalysis?.overallIntegrityScore || 94;
+  // Compute deterministic integrity score from the user's real repositories (never hardcoded 94)
+  const integrityScore = computeIntegritySummaryFromRepos(repos).overallScore;
 
   // Extract unique languages and technologies
   const uniqueLangs = Array.from(
@@ -237,9 +234,9 @@ export async function GET(request: Request) {
       cached: false,
     });
   } catch (error: any) {
-    console.error("[Intelligence API Error]:", error);
+    console.error("[Intelligence API Error]:", error?.message || String(error));
     return NextResponse.json(
-      { error: "Failed to generate evidence intelligence", details: error?.message || String(error) },
+      { error: "Failed to generate evidence intelligence" },
       { status: 500 }
     );
   }
@@ -294,9 +291,9 @@ export async function POST(request: Request) {
       cached: false,
     });
   } catch (error: any) {
-    console.error("[Intelligence API Error (POST)]:", error);
+    console.error("[Intelligence API Error (POST)]:", error?.message || String(error));
     return NextResponse.json(
-      { error: "Failed to generate fresh evidence intelligence", details: error?.message || String(error) },
+      { error: "Failed to generate fresh evidence intelligence" },
       { status: 500 }
     );
   }

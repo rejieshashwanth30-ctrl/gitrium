@@ -13,6 +13,10 @@ export interface GitHubTokenVerification {
     name: string | null;
     avatarUrl: string | null;
     email: string | null;
+    publicRepos: number;
+    followers: number;
+    following: number;
+    createdAt?: string | null;
   };
   scopes?: string[];
   error?: "EXPIRED" | "REVOKED" | "RATE_LIMITED" | "NETWORK_ERROR" | "INVALID";
@@ -66,6 +70,10 @@ export async function verifyGitHubAccessToken(
           name: data.name || data.login,
           avatarUrl: data.avatar_url || null,
           email: data.email || null,
+          publicRepos: typeof data.public_repos === "number" ? data.public_repos : 0,
+          followers: typeof data.followers === "number" ? data.followers : 0,
+          following: typeof data.following === "number" ? data.following : 0,
+          createdAt: data.created_at || null,
         },
         scopes,
       };

@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db/prisma";
 import { createGitHubClient } from "@/lib/github/client";
-import { fetchUserRepositories, NormalizedRepository } from "@/lib/github/repositories";
+import { fetchUserRepositoriesPaginated, NormalizedRepository } from "@/lib/github/repositories";
 import { fetchRepositoryLanguages, NormalizedLanguage } from "@/lib/github/languages";
-import { fetchRepositoryCommits, NormalizedCommit } from "@/lib/github/commits";
-import { fetchRepositoryPullRequests, NormalizedPullRequest } from "@/lib/github/pullRequests";
+import { fetchRepositoryCommitsPaginated } from "@/lib/github/commits";
+import { fetchRepositoryPullRequestsPaginated } from "@/lib/github/pullRequests";
 import { detectTechnologiesFromRepository } from "@/lib/analysis/technologyAnalysis";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 import { decryptToken } from "@/lib/security/encryption";
 import { verifyGitHubAccessToken } from "@/lib/github/verifyToken";
 import { invalidateUserProfileCache } from "@/lib/auth/profileService";
@@ -222,6 +223,15 @@ async function executeSync(
 
   console.log(`[GitHub Sync] Token verified successfully for @${verification.user?.login} (ID: ${verification.user?.id})`);
 
+  const accountAgeYears = verification.user?.createdAt
+    ? Number(
+        Math.max(
+          0,
+          (Date.now() - new Date(verification.user.createdAt).getTime()) / (1000 * 60 * 60 * 24 * 365.25)
+        ).toFixed(1)
+      )
+    : 0;
+
   // Ensure GitHubAccount is kept up to date with verified username and identity
   try {
     if (verification.user) {
@@ -231,6 +241,10 @@ async function executeSync(
           username: verification.user.login,
           githubId: verification.user.id,
           avatarUrl: verification.user.avatarUrl,
+          publicRepos: verification.user.publicRepos,
+          followers: verification.user.followers,
+          following: verification.user.following,
+          accountAgeYears,
           connectionStatus: "connected",
           updatedAt: new Date(),
         },
@@ -244,13 +258,22 @@ async function executeSync(
 
   // 3. Fetch user repositories (paginated up to 10 pages / 1,000 repositories, 100/page)
   let repos: NormalizedRepository[] = [];
+  let reposComplete = false;
   try {
-    repos = await fetchUserRepositories(octokit, 10);
-    coverage.repositories = repos.length > 0 ? "COMPLETE" : "COMPLETE"; // 0 repos is a valid empty set
-    console.log(`[GitHub Sync] Fetched ${repos.length} repositories from GitHub for @${verification.user?.login}`);
+    const repoResult = await fetchUserRepositoriesPaginated(octokit, { maxPages: 10, perPage: 100 });
+    repos = repoResult.repositories;
+    reposComplete = repoResult.isComplete;
+    coverage.repositories = reposComplete ? "COMPLETE" : "PARTIAL";
+    if (!reposComplete) {
+      errors.push("Repository list pagination reached limit; some older repositories may not be included.");
+    }
+    console.log(`[GitHub Sync] Fetched ${repos.length} repositories (complete=${reposComplete}) for @${verification.user?.login}`);
   } catch (err: any) {
+    const isUnauthorized = err?.status === 401;
     const isRateLimited = err?.status === 403 || err?.status === 429;
-    const errorMsg = isRateLimited
+    const errorMsg = isUnauthorized
+      ? "GitHub access token has expired or been revoked. Please reconnect."
+      : isRateLimited
       ? "GitHub API rate limit exceeded during repository fetch"
       : err?.message || "Repository fetch failed";
     errors.push(errorMsg);
@@ -259,9 +282,9 @@ async function executeSync(
       await prisma.syncRun.update({
         where: { id: syncRunId },
         data: {
-          status: isRateLimited ? "RATE_LIMITED" : "FAILED",
+          status: isUnauthorized ? "TOKEN_EXPIRED" : isRateLimited ? "RATE_LIMITED" : "FAILED",
           completedAt: new Date(),
-          errorCode: isRateLimited ? "RATE_LIMITED" : "REPO_FETCH_FAILED",
+          errorCode: isUnauthorized ? "TOKEN_EXPIRED" : isRateLimited ? "RATE_LIMITED" : "REPO_FETCH_FAILED",
           errorMessageSafe: errorMsg,
         },
       }).catch(() => {});
@@ -279,7 +302,37 @@ async function executeSync(
     };
   }
 
+  // When repository list is complete, prune deleted/inaccessible repositories for this user
+  if (reposComplete) {
+    try {
+      const currentGithubIds = repos.map((r) => r.githubRepoId);
+      await prisma.repository.deleteMany({
+        where: {
+          userId,
+          ...(currentGithubIds.length > 0 ? { githubRepoId: { notIn: currentGithubIds } } : {}),
+        },
+      });
+    } catch (pruneErr: any) {
+      console.warn("[GitHub Sync] Stale repository cleanup notice:", pruneErr?.message);
+    }
+  }
+
   if (repos.length === 0) {
+    await prisma.gitHubAccount.updateMany({
+      where: { userId },
+      data: {
+        lastSyncedAt: syncedAt,
+        totalCommits: 0,
+        totalPRs: 0,
+      },
+    }).catch(() => {});
+
+    await prisma.userProfile.update({
+      where: { id: userId },
+      data: { githubConnected: true, updatedAt: syncedAt },
+    }).catch(() => {});
+    invalidateUserProfileCache(userId);
+
     if (syncRunId) {
       await prisma.syncRun.update({
         where: { id: syncRunId },
@@ -311,21 +364,27 @@ async function executeSync(
     };
   }
 
-  let totalCommits = 0;
-  let totalPRs = 0;
   let totalTechnologies = 0;
   let commitFailures = 0;
   let prFailures = 0;
   let languageFailures = 0;
+  let partialCommitsDetected = false;
+  let partialPRsDetected = false;
+  let rateLimitedAbort = false;
+  let tokenRevokedAbort = false;
 
-  for (const repoData of repos) {
+  const processSingleRepo = async (repoData: NormalizedRepository) => {
+    if (rateLimitedAbort || tokenRevokedAbort) return;
+
     const [owner, repoName] = repoData.fullName.split("/");
 
     // 4. Fetch languages from GitHub
     let languages: NormalizedLanguage[] = [];
     try {
       languages = await fetchRepositoryLanguages(octokit, owner, repoName);
-    } catch {
+    } catch (err: any) {
+      if (err?.status === 401) tokenRevokedAbort = true;
+      else if (err?.status === 403 || err?.status === 429) rateLimitedAbort = true;
       languageFailures++;
     }
 
@@ -381,7 +440,14 @@ async function executeSync(
         },
       });
 
-      // 7. Upsert Languages
+      // 7. Upsert Languages & prune removed languages
+      const langNames = languages.map((l) => l.name);
+      await prisma.repositoryLanguage.deleteMany({
+        where: {
+          repositoryId: repository.id,
+          ...(langNames.length > 0 ? { name: { notIn: langNames } } : {}),
+        },
+      });
       for (const lang of languages) {
         await prisma.repositoryLanguage.upsert({
           where: {
@@ -403,7 +469,14 @@ async function executeSync(
         });
       }
 
-      // 8. Upsert Technologies
+      // 8. Upsert Technologies & prune stale detections
+      const techNames = technologies.map((t) => t.name);
+      await prisma.repositoryTechnology.deleteMany({
+        where: {
+          repositoryId: repository.id,
+          ...(techNames.length > 0 ? { name: { notIn: techNames } } : {}),
+        },
+      });
       for (const tech of technologies) {
         await prisma.repositoryTechnology.upsert({
           where: {
@@ -425,19 +498,19 @@ async function executeSync(
         });
       }
 
-      // 9. Fetch Commits (paginated up to 10 pages / 1,000 commits per repository)
-      let repoCommitsCount = 0;
-      if (!repoData.isFork) {
+      // 9. Fetch Commits & PRs for non-fork repositories
+      if (!repoData.isFork && !rateLimitedAbort && !tokenRevokedAbort) {
         try {
-          const commits: NormalizedCommit[] = await fetchRepositoryCommits(octokit, owner, repoName, {
+          const commitRes = await fetchRepositoryCommitsPaginated(octokit, owner, repoName, {
             maxPages: 10,
             perPage: 100,
             maxTotalCommits: 1000,
           });
-          repoCommitsCount = commits.length;
-          totalCommits += commits.length;
+          if (!commitRes.isComplete) {
+            partialCommitsDetected = true;
+          }
 
-          for (const commit of commits) {
+          for (const commit of commitRes.commits) {
             await prisma.commit.upsert({
               where: {
                 repositoryId_sha: {
@@ -464,49 +537,55 @@ async function executeSync(
               },
             });
           }
-        } catch {
+        } catch (err: any) {
+          if (err?.status === 401) tokenRevokedAbort = true;
+          else if (err?.status === 403 || err?.status === 429) rateLimitedAbort = true;
           commitFailures++;
         }
 
         // 10. Fetch PRs (paginated up to 5 pages / 500 PRs per repository)
-        let repoPRsCount = 0;
-        try {
-          const prs: NormalizedPullRequest[] = await fetchRepositoryPullRequests(octokit, owner, repoName, {
-            maxPages: 5,
-            perPage: 100,
-            maxTotalPRs: 500,
-          });
-          repoPRsCount = prs.length;
-          totalPRs += prs.length;
+        if (!rateLimitedAbort && !tokenRevokedAbort) {
+          try {
+            const prRes = await fetchRepositoryPullRequestsPaginated(octokit, owner, repoName, {
+              maxPages: 5,
+              perPage: 100,
+              maxTotalPRs: 500,
+            });
+            if (!prRes.isComplete) {
+              partialPRsDetected = true;
+            }
 
-          for (const pr of prs) {
-            await prisma.pullRequest.upsert({
-              where: {
-                repositoryId_number: {
+            for (const pr of prRes.pullRequests) {
+              await prisma.pullRequest.upsert({
+                where: {
+                  repositoryId_number: {
+                    repositoryId: repository.id,
+                    number: pr.number,
+                  },
+                },
+                update: {
+                  title: pr.title,
+                  state: pr.state,
+                  mergedAt: pr.mergedAt,
+                },
+                create: {
                   repositoryId: repository.id,
                   number: pr.number,
+                  title: pr.title,
+                  state: pr.state,
+                  createdAt: pr.createdAt,
+                  mergedAt: pr.mergedAt,
+                  author: pr.author,
+                  reviewsCount: pr.reviewsCount,
+                  commentsCount: pr.commentsCount,
                 },
-              },
-              update: {
-                title: pr.title,
-                state: pr.state,
-                mergedAt: pr.mergedAt,
-              },
-              create: {
-                repositoryId: repository.id,
-                number: pr.number,
-                title: pr.title,
-                state: pr.state,
-                createdAt: pr.createdAt,
-                mergedAt: pr.mergedAt,
-                author: pr.author,
-                reviewsCount: pr.reviewsCount,
-                commentsCount: pr.commentsCount,
-              },
-            });
+              });
+            }
+          } catch (err: any) {
+            if (err?.status === 401) tokenRevokedAbort = true;
+            else if (err?.status === 403 || err?.status === 429) rateLimitedAbort = true;
+            prFailures++;
           }
-        } catch {
-          prFailures++;
         }
 
         // Update repository counters with exact database row counts for 100% data integrity
@@ -520,21 +599,79 @@ async function executeSync(
           data: {
             commitCount: totalRepoCommits,
             prCount: totalRepoPRs,
+            evidenceStrength:
+              totalRepoCommits >= 25
+                ? "Strong Evidence"
+                : totalRepoCommits >= 5
+                ? "Moderate Evidence"
+                : "Limited Evidence",
           },
         });
       }
     } catch (dbErr: any) {
       console.warn(`[GitHub Sync] Database write skipped for ${repoData.fullName}:`, dbErr?.message || dbErr);
     }
+  };
+
+  // Bounded concurrency batching (3 repos at a time) for reliability within serverless time limits
+  const BATCH_SIZE = 3;
+  for (let i = 0; i < repos.length; i += BATCH_SIZE) {
+    if (rateLimitedAbort || tokenRevokedAbort) break;
+    const batch = repos.slice(i, i + BATCH_SIZE);
+    await Promise.all(batch.map((repoData) => processSingleRepo(repoData)));
   }
 
-  // Update profile status safely
+  if (rateLimitedAbort) {
+    errors.push("GitHub API rate limit reached during sync; remaining repositories will sync on retry.");
+  }
+  if (tokenRevokedAbort) {
+    errors.push("GitHub access token expired or was revoked during sync. Please reconnect GitHub.");
+  }
+
+  // Authoritative DB totals across user repositories
+  const dbRepos = await prisma.repository.findMany({
+    where: { userId },
+    select: {
+      description: true,
+      commitCount: true,
+      prCount: true,
+      technologies: { select: { name: true, category: true } },
+    },
+  });
+
+  const totalCommits = dbRepos.reduce((sum, r) => sum + (r.commitCount || 0), 0);
+  const totalPRs = dbRepos.reduce((sum, r) => sum + (r.prCount || 0), 0);
+  const integritySummary = computeIntegritySummaryFromRepos(dbRepos);
+
+  // Update GitHubAccount, UserProfile, and DeveloperAnalysis atomically
   try {
+    await prisma.gitHubAccount.updateMany({
+      where: { userId },
+      data: {
+        lastSyncedAt: syncedAt,
+        totalCommits,
+        totalPRs,
+        connectionStatus: tokenRevokedAbort ? "expired" : "connected",
+        updatedAt: syncedAt,
+      },
+    });
     await prisma.userProfile.update({
       where: { id: userId },
       data: {
-        githubConnected: true,
+        githubConnected: !tokenRevokedAbort,
         updatedAt: syncedAt,
+      },
+    });
+    await prisma.developerAnalysis.upsert({
+      where: { userId },
+      update: {
+        overallIntegrityScore: integritySummary.overallScore,
+        analyzedAt: syncedAt,
+      },
+      create: {
+        userId,
+        overallIntegrityScore: integritySummary.overallScore,
+        analyzedAt: syncedAt,
       },
     });
     invalidateUserProfileCache(userId);
@@ -543,35 +680,75 @@ async function executeSync(
   }
 
   coverage.languages = languageFailures === 0 ? "COMPLETE" : languageFailures < repos.length ? "PARTIAL" : "FAILED";
-  coverage.commits = commitFailures === 0 ? "COMPLETE" : commitFailures < repos.length ? "PARTIAL" : "FAILED";
-  coverage.pullRequests = prFailures === 0 ? "COMPLETE" : prFailures < repos.length ? "PARTIAL" : "FAILED";
+  coverage.commits =
+    commitFailures === 0 && !partialCommitsDetected && !rateLimitedAbort && !tokenRevokedAbort
+      ? "COMPLETE"
+      : commitFailures < repos.length
+      ? "PARTIAL"
+      : "FAILED";
+  coverage.pullRequests =
+    prFailures === 0 && !partialPRsDetected && !rateLimitedAbort && !tokenRevokedAbort
+      ? "COMPLETE"
+      : prFailures < repos.length
+      ? "PARTIAL"
+      : "FAILED";
 
-  const isPartial = commitFailures > 0 || prFailures > 0 || languageFailures > 0;
+  const isPartial =
+    !reposComplete ||
+    commitFailures > 0 ||
+    prFailures > 0 ||
+    languageFailures > 0 ||
+    partialCommitsDetected ||
+    partialPRsDetected ||
+    rateLimitedAbort;
+
+  const finalSyncRunStatus = tokenRevokedAbort
+    ? "TOKEN_EXPIRED"
+    : rateLimitedAbort
+    ? "RATE_LIMITED"
+    : isPartial
+    ? "PARTIAL"
+    : "COMPLETED";
+
+  const finalResultStatus: SyncResult["status"] = tokenRevokedAbort
+    ? "FAILED"
+    : rateLimitedAbort
+    ? "RATE_LIMITED"
+    : isPartial
+    ? "PARTIAL"
+    : "COMPLETE";
 
   if (syncRunId) {
     await prisma.syncRun.update({
       where: { id: syncRunId },
       data: {
-        status: isPartial ? "PARTIAL" : "COMPLETED",
+        status: finalSyncRunStatus,
         completedAt: new Date(),
-        repositoriesProcessed: repos.length,
+        repositoriesProcessed: dbRepos.length,
         commitsProcessed: totalCommits,
         pullRequestsProcessed: totalPRs,
-        errorCode: isPartial ? "PARTIAL_SUCCESS" : null,
+        errorCode:
+          finalSyncRunStatus === "COMPLETED"
+            ? null
+            : finalSyncRunStatus === "RATE_LIMITED"
+            ? "RATE_LIMITED"
+            : finalSyncRunStatus === "TOKEN_EXPIRED"
+            ? "TOKEN_EXPIRED"
+            : "PARTIAL_SUCCESS",
         errorMessageSafe: errors.length > 0 ? errors.join("; ") : null,
       },
     }).catch(() => {});
   }
 
-  console.log(`[GitHub Sync] Successfully synchronized ${repos.length} repos, ${totalCommits} commits, ${totalPRs} PRs.`);
+  console.log(`[GitHub Sync] Synchronized ${dbRepos.length} repos, ${totalCommits} commits, ${totalPRs} PRs (status=${finalResultStatus}).`);
 
   return {
-    repositoriesCount: repos.length,
+    repositoriesCount: dbRepos.length,
     commitsCount: totalCommits,
     pullRequestsCount: totalPRs,
     technologiesCount: totalTechnologies,
     syncedAt,
-    status: isPartial ? "PARTIAL" : "COMPLETE",
+    status: finalResultStatus,
     coverage,
     errors: errors.length > 0 ? errors : undefined,
   };

@@ -76,18 +76,21 @@ function getSafeErrorMessage(error: string | null, description: string | null): 
 
 function GitHubConnectContent() {
   const [isConnecting, setIsConnecting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const errorParam = searchParams.get("error");
   const errorDescParam = searchParams.get("error_description");
   const isEmailConfirmed = searchParams.get("confirmed") === "true" || searchParams.get("email_verified") === "true";
-  const errorMessage = getSafeErrorMessage(errorParam, errorDescParam);
+  const errorMessage = localError || getSafeErrorMessage(errorParam, errorDescParam);
 
   const handleConnect = async () => {
     if (isConnecting) return;
     setIsConnecting(true);
+    setLocalError(null);
     try {
       await initiateGitHubConnect("/select-repositories");
-    } catch {
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Failed to initiate GitHub authorization.");
       setIsConnecting(false);
     }
   };

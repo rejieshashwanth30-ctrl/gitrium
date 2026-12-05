@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
-import { computeIntegritySignals } from "@/lib/analysis/integrityAnalysis";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +25,10 @@ export async function GET() {
 
     const profile = await ensureUserProfile(user);
     if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+      return NextResponse.json({ error: "Profile unavailable" }, { status: 503 });
     }
 
-    const repositories = await prisma.repository.findMany({
+    let repositories = await prisma.repository.findMany({
       where: {
         userId: profile.id,
         isSelected: true,
@@ -43,68 +43,39 @@ export async function GET() {
       },
     });
 
-    const repositoriesCount = repositories.length;
-    let totalCommits = 0;
-    let totalPRs = 0;
-    let hasTesting = false;
-    let hasDocumentation = repositories.length > 0;
-
-    for (const repo of repositories) {
-      totalCommits += repo.commitCount || 0;
-      totalPRs += repo.prCount || 0;
-      if (repo.description && repo.description.trim().length > 10) {
-        hasDocumentation = true;
-      }
-      if (
-        repo.technologies.some(
-          (t) =>
-            t.category === "Testing" ||
-            ["jest", "vitest", "mocha", "pytest", "test", "cypress", "playwright"].includes(t.name.toLowerCase())
-        )
-      ) {
-        hasTesting = true;
-      }
+    if (repositories.length === 0) {
+      repositories = await prisma.repository.findMany({
+        where: { userId: profile.id },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          commitCount: true,
+          prCount: true,
+          technologies: { select: { name: true, category: true } },
+        },
+      });
     }
 
-    const signals = computeIntegritySignals({
-      repositoriesCount,
-      totalCommits,
-      totalPRs,
-      hasTestingEvidence: hasTesting,
-      hasDocumentation,
-    });
-
-    const overallScore =
-      signals.length > 0
-        ? Math.round(signals.reduce((sum, s) => sum + s.score, 0) / signals.length)
-        : 0;
-
-    const evidenceStrength =
-      overallScore >= 80 ? "Strong Evidence" : overallScore >= 50 ? "Moderate Evidence" : "Limited Evidence";
-
-    const evidenceDescription =
-      overallScore >= 80
-        ? "Most available signals support this assessment."
-        : overallScore >= 50
-        ? "Some supporting evidence is available, but coverage is incomplete."
-        : "Gitrium has limited evidence available for this area.";
-
-    const verifiedSignalsCount = signals.filter((s) => s.score >= 70).length;
+    const repositoriesCount = repositories.length;
+    const totalCommits = repositories.reduce((sum, r) => sum + (r.commitCount || 0), 0);
+    const totalPRs = repositories.reduce((sum, r) => sum + (r.prCount || 0), 0);
+    const summary = computeIntegritySummaryFromRepos(repositories);
     const activeProjectsCount = repositories.filter((r) => (r.commitCount || 0) > 0).length || repositoriesCount;
 
     return NextResponse.json({
-      overallScore,
-      evidenceStrength,
-      evidenceDescription,
-      signals,
+      overallScore: summary.overallScore,
+      evidenceStrength: summary.evidenceStrength,
+      evidenceDescription: summary.evidenceDescription,
+      signals: summary.signals,
       repositoriesCount,
       totalCommits,
       totalPRs,
-      verifiedSignalsCount,
+      verifiedSignalsCount: summary.verifiedSignalsCount,
       activeProjectsCount,
     });
   } catch (error) {
-    console.error("Integrity API error:", error);
+    console.error("Integrity API error:", error instanceof Error ? error.message : String(error));
     return NextResponse.json(
       { error: "Failed to compute integrity signals" },
       { status: 500 }

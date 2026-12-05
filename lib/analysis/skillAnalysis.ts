@@ -57,6 +57,9 @@ export async function computeUserSkills(
   > = {};
 
   for (const repo of repositories) {
+    const repoCommitCount = repo.commitCount || repo.commits.length;
+    const countedSkillsInRepo = new Set<string>();
+
     // 1. Ingest language evidence
     for (const lang of repo.languages) {
       if (!skillMap[lang.name]) {
@@ -68,11 +71,14 @@ export async function computeUserSkills(
         };
       }
       skillMap[lang.name].projects.add(repo.id);
-      skillMap[lang.name].commitCount += repo.commits.length;
+      if (!countedSkillsInRepo.has(lang.name)) {
+        skillMap[lang.name].commitCount += repoCommitCount;
+        countedSkillsInRepo.add(lang.name);
+      }
       skillMap[lang.name].totalWeight += Math.round(lang.percentage);
     }
 
-    // 2. Ingest technology evidence
+    // 2. Ingest technology evidence (without double-counting commits for same repo+skill)
     for (const tech of repo.technologies) {
       if (!skillMap[tech.name]) {
         skillMap[tech.name] = {
@@ -83,8 +89,11 @@ export async function computeUserSkills(
         };
       }
       skillMap[tech.name].projects.add(repo.id);
-      skillMap[tech.name].commitCount += repo.commits.length;
-      skillMap[tech.name].totalWeight += Math.round(tech.confidence * 30) + repo.commits.length;
+      if (!countedSkillsInRepo.has(tech.name)) {
+        skillMap[tech.name].commitCount += repoCommitCount;
+        countedSkillsInRepo.add(tech.name);
+      }
+      skillMap[tech.name].totalWeight += Math.round(tech.confidence * 30) + repoCommitCount;
     }
   }
 

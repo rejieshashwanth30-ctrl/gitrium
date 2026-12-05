@@ -3,6 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
 import { generateAIInterpretation, enrichEvidenceSnapshot } from "@/lib/intelligence/aiLayer";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,12 @@ export async function POST(request: Request) {
       new Set(targetRepos.flatMap((r) => (r.technologies || []).map((t: any) => t.name)))
     );
 
+    const totalPRs = targetRepos.reduce(
+      (sum, r) => sum + (r.prCount ?? r.pullRequests?.length ?? 0),
+      0
+    );
+    const integritySummary = computeIntegritySummaryFromRepos(targetRepos);
+
     const snapshot = enrichEvidenceSnapshot({
       userId: profile.id,
       developerName: profile.displayName || profile.username || "Developer",
@@ -138,22 +145,22 @@ export async function POST(request: Request) {
         language: r.primaryLanguage,
         stars: r.stars || 0,
         commitCount: r.commitCount || r.commits.length,
-        prCount: r.prCount || r.pullRequests?.length || 0,
+        prCount: r.prCount ?? r.pullRequests?.length ?? 0,
         technologies: (r.technologies || []).map((t: any) => t.name),
-        complexity: "Standard",
-        evidenceStrength: "Strong Evidence",
+        complexity: r.complexity || "Standard",
+        evidenceStrength: r.evidenceStrength || "Moderate Evidence",
       })),
       skills: skills.map((s: any) => ({
         name: s.name,
         category: s.category || "General",
-        proficiencyScore: s.proficiencyScore || 85,
-        evidenceStrength: s.evidenceStrength || "Strong Evidence",
-        evidenceCount: s.evidenceCount || 10,
+        proficiencyScore: s.proficiencyScore ?? 0,
+        evidenceStrength: s.evidenceStrength || "Limited Evidence",
+        evidenceCount: s.evidenceCount ?? 0,
         projectCount: s.projectCount || 1,
       })),
       totalCommits,
-      totalPRs: targetRepos.reduce((sum, r) => sum + (r.pullRequests?.length || 0), 0),
-      integrityScore: 94,
+      totalPRs,
+      integrityScore: integritySummary.overallScore,
       testingDetected: uniqueTechs.some((t) => ["Jest", "Vitest", "PyTest", "Cypress"].includes(t)),
       uniqueLanguages: uniqueLangs,
       uniqueTechnologies: uniqueTechs,
@@ -174,21 +181,26 @@ export async function POST(request: Request) {
         title,
         status: "verified",
         reportHash,
-        summary: ai.summary || "Deterministic AST evidence audit compiled successfully.",
+        summary: ai.summary || "Deterministic evidence audit compiled successfully.",
         fullData: {
           developerName: profile.displayName || profile.username,
+          overallEvidenceScore: integritySummary.overallScore,
+          overallScore: integritySummary.overallScore,
+          integritySignals: integritySummary.signals,
           repositoryScope: targetRepos.map((r) => ({
             id: r.id,
             name: r.name,
             fullName: r.fullName,
             primaryLanguage: r.primaryLanguage,
             commitCount: r.commitCount || r.commits.length,
+            prCount: r.prCount ?? r.pullRequests?.length ?? 0,
             languages: r.languages,
             technologies: r.technologies,
           })),
           skills: skills.slice(0, 8),
           ai: ai as any,
           totalCommits,
+          totalPRs,
           generatedAt: new Date().toISOString(),
         } as any,
       },

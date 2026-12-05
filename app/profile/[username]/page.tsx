@@ -7,8 +7,8 @@ import { GitriumLogo } from "@/components/logo/GitriumLogo";
 import { Button } from "@/components/ui/Button";
 import { EvidenceStrengthBadge } from "@/components/ui/Badge";
 import { ContributionHeatmap } from "@/components/charts/ContributionHeatmap";
-import { gitriumApi } from "@/lib/services/gitriumApiService";
-import { DeveloperProfile, Skill, Repository } from "@/types";
+import { ContributionData } from "@/lib/services/gitriumApiService";
+import { Skill } from "@/types";
 import {
   ShieldCheck,
   Github,
@@ -17,37 +17,68 @@ import {
   Cpu,
   Loader2,
   AlertCircle,
-  GitFork,
 } from "lucide-react";
+
+interface PublicProfileResponse {
+  profile: {
+    displayName: string;
+    username: string;
+    githubUsername: string;
+    avatarUrl: string | null;
+    bio: string | null;
+    location: string | null;
+    company: string | null;
+    website: string | null;
+    isVerified: boolean;
+    githubConnected: boolean;
+  };
+  repositories: Array<{
+    id: string;
+    name: string;
+    fullName: string;
+    description: string | null;
+    primaryLanguage: string | null;
+    commitCount: number;
+    prCount: number;
+    stars: number;
+  }>;
+  skills: Skill[];
+  contributions: ContributionData;
+}
 
 export default function PublicProfilePage() {
   const params = useParams();
   const routeUsername = (params?.username as string) || "";
-  const [profile, setProfile] = useState<DeveloperProfile | null>(null);
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [data, setData] = useState<PublicProfileResponse | null>(null);
+  const [notFoundError, setNotFoundError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function loadPublicData() {
       setIsLoading(true);
+      setNotFoundError(false);
       try {
-        const [prof, sks, repos] = await Promise.all([
-          gitriumApi.getProfile(),
-          gitriumApi.getSkills(),
-          gitriumApi.getRepositories(),
-        ]);
-        if (prof) setProfile(prof);
-        if (Array.isArray(sks)) setSkills(sks);
-        if (Array.isArray(repos)) setRepositories(repos);
+        const res = await fetch(`/api/public/profile/${encodeURIComponent(routeUsername)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          setNotFoundError(true);
+          setData(null);
+        } else {
+          const json = await res.json();
+          setData(json);
+        }
       } catch (err) {
         console.warn("Failed to load public profile:", err);
+        setNotFoundError(true);
       } finally {
         setIsLoading(false);
       }
     }
-    loadPublicData();
+    if (routeUsername) {
+      loadPublicData();
+    }
   }, [routeUsername]);
 
   const handleShare = () => {
@@ -64,8 +95,11 @@ export default function PublicProfilePage() {
     }
   };
 
-  const displayName = profile?.user?.name || routeUsername || "Developer";
-  const githubUser = profile?.github?.username || routeUsername || "developer";
+  const profile = data?.profile;
+  const repositories = data?.repositories || [];
+  const skills = data?.skills || [];
+  const displayName = profile?.displayName || routeUsername || "Developer";
+  const githubUser = profile?.githubUsername || routeUsername || "developer";
   const totalCommits = repositories.reduce((sum, r) => sum + (r.commitCount || 0), 0);
 
   if (isLoading) {
@@ -73,6 +107,23 @@ export default function PublicProfilePage() {
       <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center font-mono text-xs text-[#56635C] space-y-2">
         <Loader2 className="w-6 h-6 animate-spin text-[#159A72]" />
         <span>Loading verified developer vault...</span>
+      </div>
+    );
+  }
+
+  if (notFoundError || !profile) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center p-6 font-mono text-[#17201B] space-y-3 text-center">
+        <AlertCircle className="w-8 h-8 text-[#D97745]" />
+        <h1 className="text-lg font-bold">Public Developer Profile Not Found</h1>
+        <p className="text-xs text-[#56635C] max-w-md font-sans">
+          No public Gitrium vault matches @{routeUsername}.
+        </p>
+        <Link href="/">
+          <Button variant="emerald" size="sm" className="bg-[#087453] hover:bg-[#159A72] text-white">
+            Return Home
+          </Button>
+        </Link>
       </div>
     );
   }
@@ -116,7 +167,7 @@ export default function PublicProfilePage() {
                 </div>
 
                 <p className="text-xs sm:text-sm text-[#56635C] mt-1 max-w-xl font-sans">
-                  {profile?.user?.bio || "Software Engineer specializing in modular architectures and verifiable systems."}
+                  {profile.bio || "Developer portfolio indexed from verified GitHub activity."}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#7A857E] font-mono pt-2">
@@ -129,10 +180,18 @@ export default function PublicProfilePage() {
                     <Github className="w-3.5 h-3.5 text-[#159A72]" />
                     <span>@{githubUser}</span>
                   </a>
-                  <span>•</span>
-                  <span>{profile?.user?.location || "Bengaluru, India"}</span>
-                  <span>•</span>
-                  <span>{profile?.user?.company || "ADYK Multi Venture Company"}</span>
+                  {profile.location && (
+                    <>
+                      <span>•</span>
+                      <span>{profile.location}</span>
+                    </>
+                  )}
+                  {profile.company && (
+                    <>
+                      <span>•</span>
+                      <span>{profile.company}</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -145,7 +204,7 @@ export default function PublicProfilePage() {
         </div>
 
         {/* Contribution Cadence */}
-        <ContributionHeatmap />
+        <ContributionHeatmap externalData={data?.contributions || null} />
 
         {/* Skills Section */}
         <div className="space-y-3">

@@ -26,6 +26,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<DeveloperProfile | null>(null);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [integrityScore, setIntegrityScore] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -33,14 +34,16 @@ export default function ProfilePage() {
     async function loadData() {
       setIsLoading(true);
       try {
-        const [prof, repos, sks] = await Promise.all([
+        const [prof, repos, sks, integrity] = await Promise.all([
           gitriumApi.getProfile(),
           gitriumApi.getRepositories(),
           gitriumApi.getSkills(),
+          gitriumApi.getIntegrityData(),
         ]);
         if (prof) setProfile(prof);
         if (Array.isArray(repos)) setRepositories(repos);
         if (Array.isArray(sks)) setSkills(sks);
+        if (integrity) setIntegrityScore(integrity.overallScore);
       } catch (err) {
         console.warn("Failed to load profile data:", err);
       } finally {
@@ -69,7 +72,6 @@ export default function ProfilePage() {
 
   const totalCommits = repositories.reduce((acc, r) => acc + (r.commitCount || 0), 0);
   const totalPRs = repositories.reduce((acc, r) => acc + (r.prCount || 0), 0);
-  const integrityScore = repositories.length > 0 ? (totalCommits > 30 ? 94 : 88) : 0;
 
   if (isLoading) {
     return (

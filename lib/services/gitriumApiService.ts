@@ -14,6 +14,7 @@ export interface ContributionData {
   totalCommits: number;
   totalPRs: number;
   totalContributions: number;
+  windowContributions?: number;
   currentStreak: number;
   heatmapDays: Array<{ date: string; count: number; level: number }>;
   distribution: Array<{
@@ -32,6 +33,10 @@ export interface DashboardSummaryData {
   developerName: string;
   githubConnected: boolean;
   githubUsername: string;
+  connectionStatus?: string;
+  lastSyncedAt?: string | null;
+  latestSyncStatus?: string | null;
+  latestSyncError?: string | null;
   repositoriesCount: number;
   totalCommits: number;
   totalPRs: number;
@@ -39,6 +44,7 @@ export interface DashboardSummaryData {
   technologiesCount: number;
   skillsCount: number;
   evidenceSignalsCount: number;
+  integrityScore: number;
   recentRepositories: Repository[];
   topSkills: Skill[];
 }
@@ -146,49 +152,50 @@ class ProductionGitriumApiService implements IGitriumService {
                 }
                 this.activeUserId = p.id;
               }
+              const ghStats = p.githubAccountStats;
               return {
                 user: {
                   id: p.id,
                   name: p.displayName || p.username || "Developer",
                   username: p.username || "developer",
                   email: p.email || "",
-                  avatarUrl: p.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop&q=80",
-                  bio: p.bio || "Software Engineer specializing in modular architectures and verifiable systems.",
-                  location: p.location || "Bengaluru, India",
-                  website: p.website || "https://gitrium.dev",
-                  company: p.company || "ADYK Multi Venture Company",
-                  isVerified: p.isVerified || false,
-                  tier: (p.tier as "Free" | "Pro" | "Enterprise") || "Pro",
-                  createdAt: p.createdAt || new Date().toISOString(),
-                  joinedDate: p.createdAt ? p.createdAt.slice(0, 10) : "2026-10-01",
+                  avatarUrl: p.avatarUrl || "",
+                  bio: p.bio || "",
+                  location: p.location || "",
+                  website: p.website || "",
+                  company: p.company || "",
+                  isVerified: Boolean(p.isVerified),
+                  tier: (p.tier as "Free" | "Pro" | "Enterprise") || "Free",
+                  createdAt: p.createdAt || "",
+                  joinedDate: p.createdAt ? p.createdAt.slice(0, 10) : "",
                 },
                 github: {
                   id: p.id,
                   userId: p.id,
-                  username: p.githubUsername || p.username || "",
-                  profileUrl: `https://github.com/${p.githubUsername || p.username || ""}`,
+                  username: p.githubUsername || "",
+                  profileUrl: p.githubUsername ? `https://github.com/${p.githubUsername}` : "",
                   avatarUrl: p.avatarUrl || "",
-                  publicRepos: 0,
-                  totalCommits: 0,
-                  totalPRs: 0,
-                  followers: 0,
-                  following: 0,
-                  accountAgeYears: 2,
+                  publicRepos: ghStats?.publicRepos || 0,
+                  totalCommits: ghStats?.totalCommits || 0,
+                  totalPRs: ghStats?.totalPRs || 0,
+                  followers: ghStats?.followers || 0,
+                  following: ghStats?.following || 0,
+                  accountAgeYears: ghStats?.accountAgeYears || 0,
                   connectionStatus: p.githubConnected ? "connected" : "disconnected",
-                  lastSyncedAt: new Date().toISOString(),
+                  lastSyncedAt: p.lastSyncedAt || ghStats?.lastSyncedAt || "",
                 },
-                evidenceScore: 92,
-                evidenceStrength: "Strong Evidence",
+                evidenceScore: 0,
+                evidenceStrength: "Moderate Evidence",
                 keyStats: {
                   repositories: 0,
-                  commits: 0,
-                  pullRequests: 0,
+                  commits: ghStats?.totalCommits || 0,
+                  pullRequests: ghStats?.totalPRs || 0,
                   projects: 0,
                   skillsVerified: 0,
                   evidenceDataPoints: 0,
                 },
                 metrics: {
-                  totalContributions: 0,
+                  totalContributions: (ghStats?.totalCommits || 0) + (ghStats?.totalPRs || 0),
                   repositoriesCount: 0,
                   technologiesCount: 0,
                   skillsCount: 0,
@@ -222,6 +229,10 @@ class ProductionGitriumApiService implements IGitriumService {
               developerName: data.developerName || "Developer",
               githubConnected: !!data.githubConnected,
               githubUsername: data.githubUsername || "developer",
+              connectionStatus: data.connectionStatus || (data.githubConnected ? "connected" : "disconnected"),
+              lastSyncedAt: data.lastSyncedAt || null,
+              latestSyncStatus: data.latestSyncStatus || null,
+              latestSyncError: data.latestSyncError || null,
               repositoriesCount: data.repositoriesCount || 0,
               totalCommits: data.totalCommits || 0,
               totalPRs: data.totalPRs || 0,
@@ -229,14 +240,15 @@ class ProductionGitriumApiService implements IGitriumService {
               technologiesCount: data.technologiesCount || 0,
               skillsCount: data.skillsCount || 0,
               evidenceSignalsCount: data.evidenceSignalsCount || 0,
+              integrityScore: typeof data.integrityScore === "number" ? data.integrityScore : 0,
               recentRepositories: (data.recentRepositories || []).map((r: any) => ({
                 id: r.id,
                 name: r.name,
                 fullName: r.fullName,
-                description: r.description || "Audited production codebase",
+                description: r.description || "Repository indexed from GitHub",
                 isPrivate: r.isPrivate,
                 isFork: false,
-                primaryLanguage: r.primaryLanguage || "TypeScript",
+                primaryLanguage: r.primaryLanguage || "Unknown",
                 technologies: (r.technologies || []).map((t: any) => ({
                   id: t.id,
                   name: t.name,
@@ -247,8 +259,8 @@ class ProductionGitriumApiService implements IGitriumService {
                 forks: 0,
                 watchers: 0,
                 openIssues: 0,
-                lastActivity: new Date().toISOString(),
-                createdAt: new Date().toISOString(),
+                lastActivity: r.updatedAt || r.createdAt || "",
+                createdAt: r.createdAt || "",
                 commitCount: r.commitCount || 0,
                 prCount: r.prCount || 0,
                 linesOfCode: 0,
@@ -432,14 +444,14 @@ class ProductionGitriumApiService implements IGitriumService {
             strength: sk.evidenceStrength,
             totalRepositories: sk.projectCount,
             totalCommits: sk.evidenceCount,
-            totalPullRequests: Math.floor(sk.evidenceCount / 3),
-            totalPRs: Math.floor(sk.evidenceCount / 3),
-            activeMonths: 6,
-            firstObserved: "2026-04-10",
-            lastObserved: "2026-10-28",
-            testingDetected: true,
-            productionDeploymentDetected: true,
-            architecturePatterns: ["Modular Layered Architecture", "AST Deterministic Verification"],
+            totalPullRequests: 0,
+            totalPRs: 0,
+            activeMonths: 0,
+            firstObserved: sk.lastObserved ? sk.lastObserved.slice(0, 10) : "",
+            lastObserved: sk.lastObserved ? sk.lastObserved.slice(0, 10) : "",
+            testingDetected: false,
+            productionDeploymentDetected: false,
+            architecturePatterns: ["Evidence-Backed Repository Index"],
             relatedTechnologies: sk.relatedTechnologies || [],
             evidenceNodes: [],
             breakdownByRepo: [],
@@ -567,51 +579,53 @@ class ProductionGitriumApiService implements IGitriumService {
               const repo = r.repository;
 
               const commitsCount = fullData.totalCommits || (repo ? repo.commitCount : 0);
-              const computedScore = fullData.overallEvidenceScore || fullData.overallScore || (commitsCount > 30 ? 94 : commitsCount > 10 ? 88 : 78);
-              const computedStrength: EvidenceStrength = computedScore >= 90 ? "Strong Evidence" : computedScore >= 75 ? "Moderate Evidence" : "Limited Evidence";
+              const prsCount = fullData.totalPRs ?? (repo ? repo.prCount : 0);
+              const computedScore = typeof fullData.overallEvidenceScore === "number"
+                ? fullData.overallEvidenceScore
+                : typeof fullData.overallScore === "number"
+                ? fullData.overallScore
+                : 0;
+              const computedStrength: EvidenceStrength = computedScore >= 80 ? "Strong Evidence" : computedScore >= 50 ? "Moderate Evidence" : "Limited Evidence";
 
               return {
                 id: r.id,
                 repositoryId: r.repositoryId || (repo ? repo.id : "all_repos"),
                 repositoryName: repo ? repo.name : (fullData.repositoryScope?.[0]?.name || "Aggregated Workspace"),
-                owner: repo ? repo.owner || "Developer" : "Developer",
-                generatedAt: r.createdAt || new Date().toISOString(),
+                owner: repo ? repo.owner || "Developer" : (fullData.developerName || "Developer"),
+                generatedAt: r.createdAt || "",
                 overallEvidenceScore: computedScore,
                 overallIntegrityScore: computedScore,
                 evidenceStrength: computedStrength,
                 summary: r.summary || fullData.ai?.engineeringSummary || "",
-                primaryArchetype: "Full-Stack Systems Engineer",
-                totalCommitsAnalyzed: fullData.totalCommits || (repo ? repo.commitCount : 0),
-                totalPRsAnalyzed: repo ? repo.prCount : 0,
-                linesOfCodeAnalyzed: repo ? repo.linesOfCode : 0,
+                primaryArchetype: "Developer Evidence Audit",
+                totalCommitsAnalyzed: commitsCount,
+                totalPRsAnalyzed: prsCount,
+                linesOfCodeAnalyzed: repo ? repo.linesOfCode || 0 : 0,
                 repositoryStats: {
-                  totalCommits: fullData.totalCommits || (repo ? repo.commitCount : 0),
+                  totalCommits: commitsCount,
                   totalContributors: 1,
-                  primaryLanguage: repo ? repo.primaryLanguage || "TypeScript" : "TypeScript",
-                  linesOfCode: repo ? repo.linesOfCode || 1500 : 1500,
-                  architectureType: "Full-Stack Web Architecture",
-                  documentationScore: 85,
-                  testRatio: "1:4",
+                  primaryLanguage: repo ? repo.primaryLanguage || "Unknown" : "Multi-Language",
+                  linesOfCode: repo ? repo.linesOfCode || 0 : 0,
+                  architectureType: repo?.architectureType || "Observed Repository Structure",
+                  documentationScore: repo?.documentationScore || 0,
+                  testRatio: "N/A",
                 },
                 skillBreakdown: fullData.skills || [],
                 integrityBreakdown: {
-                  overallScore: 92,
-                  signals: [],
-                  note: "Verifiable provenance across codebases.",
+                  overallScore: computedScore,
+                  signals: Array.isArray(fullData.integritySignals) ? fullData.integritySignals : [],
+                  note: "Derived strictly from stored repository and commit evidence.",
                 },
-                recommendations: [
-                  "Increase unit test assertion density across core domain modules",
-                  "Formalize CI/CD pipeline triggers with automated provenance hashing",
-                ],
+                recommendations: Array.isArray(fullData.ai?.recommendedNextSteps)
+                  ? fullData.ai.recommendedNextSteps.map((s: any) => s.title || s.reason || "").filter(Boolean)
+                  : [],
                 architecturalFindings: [
-                  `Empirical evidence confirmed across ${fullData.repositoryScope ? fullData.repositoryScope.length : 1} codebases`,
-                  "Atomic commit progression and clear modular separation of concerns",
-                  "Clean provenance hashes verified against cryptographic repository trees",
+                  `Evidence compiled across ${fullData.repositoryScope ? fullData.repositoryScope.length : 1} codebases and ${commitsCount} recorded commits`,
                 ],
                 topDemonstratedSkills: fullData.skills || [],
                 codeIntegrity: {
-                  overallScore: 92,
-                  signals: [],
+                  overallScore: computedScore,
+                  signals: Array.isArray(fullData.integritySignals) ? fullData.integritySignals : [],
                 },
                 summaryNarrative: r.summary || fullData.ai?.engineeringSummary || "",
                 evidenceTraceabilityHash: r.reportHash,

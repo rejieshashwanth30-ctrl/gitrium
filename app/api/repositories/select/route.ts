@@ -3,8 +3,14 @@ import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
 import { computeUserSkills } from "@/lib/analysis/skillAnalysis";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+const selectReposSchema = z.object({
+  repositoryIds: z.array(z.string().min(1)).max(1000),
+});
 
 /**
  * GET /api/repositories/select
@@ -68,18 +74,25 @@ export async function POST(request: Request) {
 
     const profile = await ensureUserProfile(user);
     if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+      return NextResponse.json({ error: "Profile unavailable" }, { status: 503 });
     }
 
-    const body = await request.json();
-    const { repositoryIds } = body;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
 
-    if (!Array.isArray(repositoryIds)) {
+    const parsed = selectReposSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "repositoryIds must be an array of strings" },
+        { error: "repositoryIds must be an array of valid repository IDs" },
         { status: 400 }
       );
     }
+
+    const { repositoryIds } = parsed.data;
 
     // 1. Mark unselected repositories as isSelected = false
     await prisma.repository.updateMany({
@@ -91,20 +104,40 @@ export async function POST(request: Request) {
     });
 
     // 2. Mark selected repositories as isSelected = true (IDOR safe: strictly scoped to userId)
-    await prisma.repository.updateMany({
-      where: {
-        userId: profile.id,
-        id: { in: repositoryIds },
-      },
-      data: { isSelected: true },
-    });
+    if (repositoryIds.length > 0) {
+      await prisma.repository.updateMany({
+        where: {
+          userId: profile.id,
+          id: { in: repositoryIds },
+        },
+        data: { isSelected: true },
+      });
+    }
 
-    // 3. Recompute deterministic skills and findings scoped strictly to selected repositories
+    // 3. Recompute deterministic skills & integrity scoped strictly to selected repositories
     const updatedSkills = await computeUserSkills(profile.id, repositoryIds);
+    const scopedRepos = await prisma.repository.findMany({
+      where: { userId: profile.id, isSelected: true },
+      select: {
+        description: true,
+        commitCount: true,
+        prCount: true,
+        technologies: { select: { name: true, category: true } },
+      },
+    });
+    const integrity = computeIntegritySummaryFromRepos(scopedRepos);
+    await prisma.developerAnalysis.upsert({
+      where: { userId: profile.id },
+      update: { overallIntegrityScore: integrity.overallScore, analyzedAt: new Date() },
+      create: { userId: profile.id, overallIntegrityScore: integrity.overallScore, analyzedAt: new Date() },
+    }).catch(() => {});
+
+    // 4. Invalidate stale AI insights so next load reflects updated repository scope
+    await prisma.aIInsight.deleteMany({ where: { userId: profile.id } }).catch(() => {});
 
     return NextResponse.json({
       success: true,
-      selectedCount: repositoryIds.length,
+      selectedCount: scopedRepos.length,
       updatedSkillsCount: updatedSkills.length,
       repositoryIds,
     });

@@ -96,11 +96,18 @@ export async function fetchRepositoryCommitsPaginated(
 
       page++;
     } catch (error: any) {
-      console.warn(`[GitHub Commits] Page ${page} failed for ${owner}/${repo}:`, error?.message || error);
-      if (page === 1) {
-        // First page failed: repository may be empty or inaccessible
-        return { commits: [], isComplete: true, totalFetched: 0, pagesFetched: 0 };
+      const status = error?.status;
+      // HTTP 409 means the Git repository has 0 commits (empty repo) — legitimately empty
+      if (status === 409) {
+        return { commits, isComplete: true, totalFetched: commits.length, pagesFetched: page - 1 };
       }
+
+      console.warn(`[GitHub Commits] Page ${page} failed for ${owner}/${repo}:`, error?.message || error);
+      // Propagate auth, rate-limit, and server/network errors so sync marks PARTIAL/FAILED instead of claiming 0 commits
+      if (page === 1 || status === 401 || status === 403 || status === 429 || (status && status >= 500)) {
+        throw error;
+      }
+      isComplete = false;
       break;
     }
   }

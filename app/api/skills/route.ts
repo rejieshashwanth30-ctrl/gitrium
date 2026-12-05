@@ -66,8 +66,11 @@ export async function GET() {
 
       return NextResponse.json({ skills });
     } catch (dbErr) {
-      console.warn("Database skills query fallback:", dbErr);
-      return NextResponse.json({ skills: [], isPending: true });
+      console.warn("Database skills query error:", dbErr instanceof Error ? dbErr.message : String(dbErr));
+      return NextResponse.json(
+        { error: "Database temporarily unavailable. Please retry.", isDatabaseError: true },
+        { status: 503 }
+      );
     }
   } catch (error) {
     console.error("Skills API error:", error);

@@ -42,30 +42,44 @@ export default function EvidenceExplorerPage() {
           const synthesized: EvidenceNode[] = [];
 
           repos.forEach((repo) => {
+            const commitCount = repo.commitCount || 0;
+            const repoStrength =
+              commitCount >= 25
+                ? "Strong Evidence"
+                : commitCount >= 5
+                ? "Moderate Evidence"
+                : "Limited Evidence";
+            const repoWeight = Math.min(95, Math.max(15, commitCount * 2));
+            const repoDate = repo.lastActivity
+              ? repo.lastActivity.toString().slice(0, 10)
+              : repo.createdAt
+              ? repo.createdAt.toString().slice(0, 10)
+              : "";
+
             synthesized.push({
               id: `ev_repo_${repo.id}`,
               sourceType: "Repository",
               sourceName: repo.name,
               sourceIdentifier: repo.fullName,
-              timestamp: repo.createdAt ? repo.createdAt.toString().slice(0, 10) : "2026-10-20",
-              description: repo.description || "Audited production codebase with verified provenance.",
-              strength: repo.evidenceStrength || "Strong Evidence",
-              weight: Math.min(95, (repo.commitCount || 10) * 2),
+              timestamp: repoDate,
+              description: repo.description || "Repository indexed from GitHub activity.",
+              strength: repo.evidenceStrength || repoStrength,
+              weight: repoWeight,
               associatedSkills: (repo.technologies || []).map((t) => t.name),
             });
 
-            // Extract technologies as architecture proof
+            // Extract technologies as architecture proof grounded in actual repository commit density
             repo.technologies?.forEach((tech) => {
               synthesized.push({
                 id: `ev_tech_${repo.id}_${tech.name}`,
                 sourceType: "Architecture",
-                sourceName: `${tech.name} implementation in ${repo.name}`,
+                sourceName: `${tech.name} usage in ${repo.name}`,
                 sourceIdentifier: `${repo.name}:${tech.name.toLowerCase()}`,
-                timestamp: repo.createdAt ? repo.createdAt.toString().slice(0, 10) : "2026-10-20",
-                description: `Demonstrated architectural usage of ${tech.name} in repository manifest.`,
-                strength: "Strong Evidence",
-                weight: 88,
-                associatedSkills: [tech.name, repo.primaryLanguage],
+                timestamp: repoDate,
+                description: `Observed ${tech.name} (${tech.category}) in ${repo.name} across ${commitCount} commits.`,
+                strength: repoStrength,
+                weight: repoWeight,
+                associatedSkills: [tech.name, repo.primaryLanguage].filter(Boolean),
               });
             });
           });

@@ -3,6 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
 import { prisma } from "@/lib/db/prisma";
 import { generateAIInterpretation, enrichEvidenceSnapshot } from "@/lib/intelligence/aiLayer";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -91,9 +92,10 @@ export async function GET(
         });
 
         if (!report) {
-          const totalCommits = repo.commits.length;
-          const languages = repo.languages.map((l) => l.name);
+          const totalCommits = repo.commitCount || repo.commits.length;
+          const totalPRs = repo.prCount ?? repo.pullRequests?.length ?? 0;
           const repoTechNames = (repo.technologies || []).map((t: any) => t.name);
+          const integritySummary = computeIntegritySummaryFromRepos([repo]);
 
           const ai = await generateAIInterpretation(enrichEvidenceSnapshot({
             userId: profile.id,
@@ -108,23 +110,23 @@ export async function GET(
                 language: repo.primaryLanguage,
                 stars: repo.stars || 0,
                 commitCount: totalCommits,
-                prCount: repo.pullRequests?.length || 0,
+                prCount: totalPRs,
                 technologies: repoTechNames,
-                complexity: "Standard",
-                evidenceStrength: "Strong Evidence",
+                complexity: repo.complexity || "Standard",
+                evidenceStrength: repo.evidenceStrength || "Moderate Evidence",
               },
             ],
             skills: repo.technologies.map((t: any) => ({
               name: t.name,
               category: t.category || "General",
-              proficiencyScore: 85,
-              evidenceStrength: "Strong Evidence",
-              evidenceCount: 10,
+              proficiencyScore: Math.min(95, Math.max(30, totalCommits * 3)),
+              evidenceStrength: totalCommits >= 25 ? "Strong Evidence" : totalCommits >= 5 ? "Moderate Evidence" : "Limited Evidence",
+              evidenceCount: totalCommits,
               projectCount: 1,
             })),
-            integrityScore: 92,
+            integrityScore: integritySummary.overallScore,
             totalCommits,
-            totalPRs: repo.pullRequests?.length || 0,
+            totalPRs,
             testingDetected: repoTechNames.some((t: string) => ["Jest", "Vitest", "PyTest", "Cypress"].includes(t)),
             uniqueLanguages: [repo.primaryLanguage].filter(Boolean) as string[],
             uniqueTechnologies: repoTechNames,
@@ -143,9 +145,12 @@ export async function GET(
               title: `Code Evidence Audit — ${repo.name}`,
               status: "verified",
               reportHash,
-              summary: ai.summary || "Deterministic AST evidence audit compiled successfully.",
+              summary: ai.summary || "Deterministic evidence audit compiled successfully.",
               fullData: {
                 developerName: profile.displayName || profile.username,
+                overallEvidenceScore: integritySummary.overallScore,
+                overallScore: integritySummary.overallScore,
+                integritySignals: integritySummary.signals,
                 repositoryScope: [
                   {
                     id: repo.id,
@@ -153,6 +158,7 @@ export async function GET(
                     fullName: repo.fullName,
                     primaryLanguage: repo.primaryLanguage,
                     commitCount: totalCommits,
+                    prCount: totalPRs,
                     languages: repo.languages,
                     technologies: repo.technologies,
                   },
@@ -160,11 +166,12 @@ export async function GET(
                 skills: repo.technologies.map((t) => ({
                   name: t.name,
                   category: t.category,
-                  proficiencyScore: 85,
-                  evidenceStrength: "Strong Evidence",
+                  proficiencyScore: Math.min(95, Math.max(30, totalCommits * 3)),
+                  evidenceStrength: totalCommits >= 25 ? "Strong Evidence" : totalCommits >= 5 ? "Moderate Evidence" : "Limited Evidence",
                 })),
                 ai: ai as any,
                 totalCommits,
+                totalPRs,
                 generatedAt: new Date().toISOString(),
               } as any,
             },
@@ -237,6 +244,8 @@ export async function GET(
               );
 
           const allTargetTechNames = Array.from(new Set(selectedRepos.flatMap((r) => (r.technologies || []).map((t: any) => t.name))));
+          const aggIntegritySummary = computeIntegritySummaryFromRepos(selectedRepos);
+          const aggTotalPRs = selectedRepos.reduce((sum, r) => sum + (r.prCount || 0), 0);
           const ai = await generateAIInterpretation(enrichEvidenceSnapshot({
             userId: profile.id,
             evidenceVersion: "v2.0_personalized",
@@ -251,20 +260,20 @@ export async function GET(
               commitCount: r.commitCount || r.commits.length,
               prCount: r.prCount || 0,
               technologies: (r.technologies || []).map((t: any) => t.name),
-              complexity: "Standard",
-              evidenceStrength: "Strong Evidence",
+              complexity: r.complexity || "Standard",
+              evidenceStrength: r.evidenceStrength || "Moderate Evidence",
             })),
             skills: skills.map((s: any) => ({
               name: s.name,
               category: s.category || "General",
-              proficiencyScore: s.proficiencyScore || 85,
-              evidenceStrength: s.evidenceStrength || "Strong Evidence",
-              evidenceCount: s.evidenceCount || 10,
+              proficiencyScore: s.proficiencyScore ?? 0,
+              evidenceStrength: s.evidenceStrength || "Limited Evidence",
+              evidenceCount: s.evidenceCount ?? 0,
               projectCount: s.projectCount || 1,
             })),
-            integrityScore: 92,
+            integrityScore: aggIntegritySummary.overallScore,
             totalCommits,
-            totalPRs: selectedRepos.reduce((sum, r) => sum + (r.prCount || 0), 0),
+            totalPRs: aggTotalPRs,
             testingDetected: allTargetTechNames.some((t: string) => ["Jest", "Vitest", "PyTest", "Cypress"].includes(t)),
             uniqueLanguages: Array.from(new Set(selectedRepos.map((r) => r.primaryLanguage).filter(Boolean))) as string[],
             uniqueTechnologies: allTargetTechNames,
@@ -283,21 +292,26 @@ export async function GET(
               title: `Comprehensive Evidence Audit (${selectedRepos.length} Repositories)`,
               status: "verified",
               reportHash,
-              summary: ai.summary || "Deterministic AST evidence audit compiled successfully.",
+              summary: ai.summary || "Deterministic evidence audit compiled successfully.",
               fullData: {
                 developerName: profile.displayName || profile.username,
+                overallEvidenceScore: aggIntegritySummary.overallScore,
+                overallScore: aggIntegritySummary.overallScore,
+                integritySignals: aggIntegritySummary.signals,
                 repositoryScope: selectedRepos.map((r) => ({
                   id: r.id,
                   name: r.name,
                   fullName: r.fullName,
                   primaryLanguage: r.primaryLanguage,
                   commitCount: r.commitCount || r.commits.length,
+                  prCount: r.prCount || 0,
                   languages: r.languages,
                   technologies: r.technologies,
                 })),
                 skills: skills.slice(0, 8),
                 ai: ai as any,
                 totalCommits,
+                totalPRs: aggTotalPRs,
                 generatedAt: new Date().toISOString(),
               } as any,
             },

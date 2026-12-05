@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { gitriumApi } from "@/lib/services/gitriumApiService";
@@ -13,7 +14,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  Loader2,
+  AlertCircle,
 } from "lucide-react";
 
 export default function SettingsPage() {
@@ -21,28 +22,61 @@ export default function SettingsPage() {
   const [bio, setBio] = useState("");
   const [company, setCompany] = useState("");
   const [githubUsername, setGithubUsername] = useState("");
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isPublic, setIsPublic] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [dangerMsg, setDangerMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const loadProfile = async () => {
+    const prof = await gitriumApi.getProfile();
+    if (prof) {
+      setName(prof.user.name);
+      setBio(prof.user.bio || "");
+      setCompany(prof.user.company || "");
+      setGithubUsername(prof.github.username || "");
+      setGithubConnected(prof.github.connectionStatus === "connected");
+      setLastSyncedAt(prof.github.lastSyncedAt || null);
+    }
+  };
 
   useEffect(() => {
-    async function loadProfile() {
-      const prof = await gitriumApi.getProfile();
-      if (prof) {
-        setName(prof.user.name);
-        setBio(prof.user.bio);
-        setCompany(prof.user.company || "");
-        setGithubUsername(prof.github.username);
-      }
-    }
     loadProfile();
   }, []);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setIsSaving(true);
+    setSaveError(null);
+    setSaved(false);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: name.trim(),
+          company: company.trim() || null,
+          bio: bio.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveError(data.error || "Failed to save profile changes.");
+      } else {
+        gitriumApi.clearCache();
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      }
+    } catch {
+      setSaveError("Network error while saving profile changes.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSync = async () => {
@@ -50,11 +84,46 @@ export default function SettingsPage() {
     setSyncMsg(null);
     try {
       const res = await gitriumApi.triggerGitHubSync();
-      setSyncMsg(res.message);
+      setSyncMsg({ type: res.success ? "success" : "error", text: res.message });
+      await loadProfile();
     } catch {
-      setSyncMsg("Sync failed. Check network.");
+      setSyncMsg({ type: "error", text: "Sync failed. Please check network connection." });
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleDisconnect = async (purgeVault: boolean) => {
+    if (isDisconnecting) return;
+    const confirmed = window.confirm(
+      purgeVault
+        ? "Delete your entire synced evidence vault and disconnect GitHub? You can resync anytime after reconnecting."
+        : "Disconnect your GitHub account? You can reconnect the same or a different GitHub account anytime."
+    );
+    if (!confirmed) return;
+
+    setIsDisconnecting(true);
+    setDangerMsg(null);
+    try {
+      const res = await fetch("/api/github/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purgeVault }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        gitriumApi.clearCache();
+        setGithubConnected(false);
+        setGithubUsername("");
+        setLastSyncedAt(null);
+        setDangerMsg({ type: "success", text: data.message });
+      } else {
+        setDangerMsg({ type: "error", text: data.error || "Failed to disconnect GitHub account." });
+      }
+    } catch {
+      setDangerMsg({ type: "error", text: "Network error while disconnecting GitHub account." });
+    } finally {
+      setIsDisconnecting(false);
     }
   };
 
@@ -123,13 +192,24 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="pt-1 flex items-center gap-3 font-mono">
-              <Button type="submit" variant="emerald" size="sm" className="bg-[#087453] hover:bg-[#159A72] text-white">
+            <div className="pt-1 flex flex-wrap items-center gap-3 font-mono">
+              <Button
+                type="submit"
+                variant="emerald"
+                size="sm"
+                isLoading={isSaving}
+                className="bg-[#087453] hover:bg-[#159A72] text-white"
+              >
                 Save Profile Changes
               </Button>
               {saved && (
                 <span className="text-xs text-[#159A72] flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4 text-[#159A72]" /> Changes saved to vault
+                </span>
+              )}
+              {saveError && (
+                <span className="text-xs text-[#D97745] flex items-center gap-1">
+                  <AlertCircle className="w-4 h-4 text-[#D97745]" /> {saveError}
                 </span>
               )}
             </div>
@@ -143,29 +223,56 @@ export default function SettingsPage() {
               <Github className="w-4 h-4 text-[#159A72]" />
               <span>Connected GitHub Account</span>
             </h2>
-            <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[#18352B] text-[#159A72] border border-[#27382F] font-semibold">
-              Active Sync
-            </span>
+            {githubConnected ? (
+              <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[#18352B] text-[#159A72] border border-[#27382F] font-semibold">
+                Connected
+              </span>
+            ) : (
+              <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[#2E201B] text-[#D97745] border border-[#48281E] font-semibold">
+                Disconnected
+              </span>
+            )}
           </div>
 
           <div className="p-4 rounded-[6px] bg-[#151A17] border border-[#24352C] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-bold text-[#F7F6F1]">@{githubUsername || "connected"}</div>
-              <p className="text-xs text-[#7A857E] mt-0.5">
-                {syncMsg || "Cryptographic evidence trees synchronized to Neon PostgreSQL vault."}
+              <div className="text-xs font-bold text-[#F7F6F1]">
+                {githubConnected && githubUsername ? `@${githubUsername}` : "No GitHub account connected"}
+              </div>
+              <p className={`text-xs mt-0.5 ${syncMsg?.type === "error" ? "text-[#D97745]" : "text-[#7A857E]"}`}>
+                {syncMsg
+                  ? syncMsg.text
+                  : lastSyncedAt
+                  ? `Last synced: ${new Date(lastSyncedAt).toLocaleString()}`
+                  : githubConnected
+                  ? "Connected and ready for repository synchronization."
+                  : "Connect your GitHub account to ingest repositories and commits."}
               </p>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSync}
-              isLoading={isSyncing}
-              className="gap-2 text-xs border-[#2E3E34] bg-[#18201C] hover:bg-[#24352C] text-[#F7F6F1]"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#159A72] ${isSyncing ? "animate-spin" : ""}`} />
-              <span>Force Re-Sync</span>
-            </Button>
+            {githubConnected ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSync}
+                isLoading={isSyncing}
+                className="gap-2 text-xs border-[#2E3E34] bg-[#18201C] hover:bg-[#24352C] text-[#F7F6F1]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#159A72] ${isSyncing ? "animate-spin" : ""}`} />
+                <span>Force Re-Sync</span>
+              </Button>
+            ) : (
+              <Link href="/github-connect">
+                <Button
+                  variant="emerald"
+                  size="sm"
+                  className="gap-2 text-xs bg-[#087453] hover:bg-[#159A72] text-white"
+                >
+                  <Github className="w-3.5 h-3.5" />
+                  <span>Connect GitHub</span>
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -206,15 +313,39 @@ export default function SettingsPage() {
             <span>Danger Zone</span>
           </h2>
           <p className="text-xs text-[#A8B3AC] font-sans">
-            Disconnecting GitHub will delete all cached AST proof trees and remove your verified evidence score.
+            Disconnecting GitHub revokes stored token credentials so you can reconnect anytime. Deleting your vault removes all synced repositories, skills, and audit reports.
           </p>
 
+          {dangerMsg && (
+            <div
+              className={`p-3 rounded-[6px] text-xs font-sans ${
+                dangerMsg.type === "success"
+                  ? "bg-[#18352B] border border-[#159A72]/40 text-[#34D399]"
+                  : "bg-[#2E201B] border border-[#D97745]/40 text-[#D97745]"
+              }`}
+            >
+              {dangerMsg.text}
+            </div>
+          )}
+
           <div className="pt-1 flex flex-wrap gap-2.5">
-            <Button variant="danger" size="sm" className="gap-2 bg-[#FAF0ED] text-[#D97745] border-[#F3E3D8]">
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={!githubConnected || isDisconnecting}
+              onClick={() => handleDisconnect(false)}
+              className="gap-2 bg-[#FAF0ED] text-[#D97745] border-[#F3E3D8] disabled:opacity-50"
+            >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Disconnect GitHub Account</span>
             </Button>
-            <Button variant="danger" size="sm" className="gap-2 bg-[#FAF0ED] text-[#D97745] border-[#F3E3D8]">
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={isDisconnecting}
+              onClick={() => handleDisconnect(true)}
+              className="gap-2 bg-[#FAF0ED] text-[#D97745] border-[#F3E3D8] disabled:opacity-50"
+            >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete Entire Evidence Vault</span>
             </Button>

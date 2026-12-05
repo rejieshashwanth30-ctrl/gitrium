@@ -9,6 +9,7 @@ import { EvidenceStrengthBadge } from "@/components/ui/Badge";
 import { AnalysisScannerModal } from "@/components/analysis/AnalysisScannerModal";
 import { IntegrityScoreGauge } from "@/components/integrity/IntegrityScoreGauge";
 import { gitriumApi } from "@/lib/services/gitriumApiService";
+import { computeIntegritySummaryFromRepos } from "@/lib/analysis/integrityAnalysis";
 import { Repository, Skill } from "@/types";
 import { formatDate } from "@/lib/utils";
 import {
@@ -114,7 +115,7 @@ export default function RepositoryDetailPage() {
     );
   }
 
-  const integrityScore = repo.commitCount > 30 ? 94 : repo.commitCount > 10 ? 88 : 78;
+  const integrityScore = computeIntegritySummaryFromRepos([repo]).overallScore;
 
   return (
     <DashboardLayout>

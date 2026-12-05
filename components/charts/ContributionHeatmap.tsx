@@ -5,12 +5,24 @@ import { cn } from "@/lib/utils";
 import { GitCommit, Flame, TrendingUp, Loader2 } from "lucide-react";
 import { gitriumApi, ContributionData } from "@/lib/services/gitriumApiService";
 
-export function ContributionHeatmap() {
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function ContributionHeatmap({
+  externalData,
+}: {
+  externalData?: ContributionData | null;
+} = {}) {
   const [hoveredCell, setHoveredCell] = useState<{ date: string; count: number } | null>(null);
-  const [data, setData] = useState<ContributionData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [data, setData] = useState<ContributionData | null>(externalData ?? null);
+  const [isLoading, setIsLoading] = useState(externalData === undefined);
 
   useEffect(() => {
+    if (externalData !== undefined) {
+      setData(externalData);
+      setIsLoading(false);
+      return;
+    }
+
     async function loadContributions() {
       setIsLoading(true);
       try {
@@ -25,7 +37,7 @@ export function ContributionHeatmap() {
       }
     }
     loadContributions();
-  }, []);
+  }, [externalData]);
 
   const heatmapDays = useMemo(() => data?.heatmapDays || [], [data?.heatmapDays]);
 
@@ -38,7 +50,30 @@ export function ContributionHeatmap() {
     return result;
   }, [heatmapDays]);
 
-  const totalContributions = data?.totalContributions || 0;
+  // Compute real month labels aligned to the 52-week window dates
+  const months = useMemo(() => {
+    if (weeks.length === 0) {
+      const now = new Date();
+      return Array.from({ length: 12 }, (_, idx) => {
+        const monthIdx = (now.getUTCMonth() - 11 + idx + 12) % 12;
+        return MONTH_NAMES[monthIdx];
+      });
+    }
+    const labels: string[] = [];
+    let lastMonth = -1;
+    for (let w = 0; w < weeks.length; w++) {
+      const firstDay = weeks[w]?.[0]?.date;
+      if (!firstDay) continue;
+      const monthIdx = new Date(`${firstDay}T00:00:00Z`).getUTCMonth();
+      if (monthIdx !== lastMonth) {
+        labels.push(MONTH_NAMES[monthIdx]);
+        lastMonth = monthIdx;
+      }
+    }
+    return labels.slice(-12);
+  }, [weeks]);
+
+  const totalContributions = data?.windowContributions ?? data?.totalContributions ?? 0;
   const currentStreak = data?.currentStreak || 0;
 
   // Contribution Heatmap Color Ramp
@@ -58,8 +93,6 @@ export function ContributionHeatmap() {
         return "bg-[#303934]";
     }
   };
-
-  const months = ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"];
 
   return (
     <div className="w-full rounded-[11px] border border-[#27382F] bg-[#18201C] p-5 sm:p-6 text-[#F7F6F1] shadow-subtle">

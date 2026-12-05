@@ -882,9 +882,12 @@ Return a JSON object with this exact shape:
   try {
     if (isGemini) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12_000);
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemInstruction }] },
           contents: [{ parts: [{ text: userPrompt }] }],
@@ -894,9 +897,10 @@ Return a JSON object with this exact shape:
           },
         }),
       });
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
-        console.warn(`[AI Engine] Gemini API error ${response.status}: ${await response.text()}`);
+        console.warn(`[AI Engine] Gemini API returned HTTP ${response.status}`);
         return synthesizeEvidenceDeterministically(snapshot, hash);
       }
 
@@ -907,12 +911,15 @@ Return a JSON object with this exact shape:
       const parsed = JSON.parse(rawText);
       return validateAndGroundAIInsights(parsed, snapshot, hash, "gemini");
     } else if (process.env.OPENAI_API_KEY) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12_000);
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
         },
+        signal: controller.signal,
         body: JSON.stringify({
           model: "gpt-4o-mini",
           messages: [
@@ -923,6 +930,7 @@ Return a JSON object with this exact shape:
           temperature: 0.2,
         }),
       });
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         console.warn(`[AI Engine] OpenAI API error ${response.status}`);

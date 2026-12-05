@@ -98,10 +98,12 @@ export async function fetchRepositoryPullRequestsPaginated(
 
       page++;
     } catch (error: any) {
+      const status = error?.status;
       console.warn(`[GitHub PRs] Page ${page} failed for ${owner}/${repo}:`, error?.message || error);
-      if (page === 1) {
-        return { pullRequests: [], isComplete: true, totalFetched: 0, pagesFetched: 0 };
+      if (page === 1 || status === 401 || status === 403 || status === 429 || (status && status >= 500)) {
+        throw error;
       }
+      isComplete = false;
       break;
     }
   }

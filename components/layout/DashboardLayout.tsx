@@ -88,6 +88,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const handleSignOut = async () => {
     try {
       gitriumApi.clearCache();
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      }).catch(() => {});
       const supabase = createClient();
       await supabase.auth.signOut();
       router.push("/login");
