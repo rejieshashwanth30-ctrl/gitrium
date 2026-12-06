@@ -28,6 +28,8 @@ import {
 import { gitriumApi } from "@/lib/services/gitriumApiService";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { clearServiceWorkerUserCaches } from "@/components/pwa/PwaProvider";
 
 // Clean, Modern SVG Outline Icon Mapping (18px, stroke-[1.75])
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -88,6 +90,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const handleSignOut = async () => {
     try {
       gitriumApi.clearCache();
+      clearServiceWorkerUserCaches();
       await fetch("/api/auth/logout", {
         method: "POST",
         headers: { Accept: "application/json" },
@@ -132,7 +135,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {/* ==================================================================== */}
       {/* MOBILE TOP HEADER (< 768px)                                          */}
       {/* ==================================================================== */}
-      <header className="md:hidden flex items-center justify-between px-4 h-14 border-b border-[#24352C] bg-[#151A17]/95 backdrop-blur-md sticky top-0 z-30">
+      <header className="md:hidden flex items-center justify-between px-4 min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] border-b border-[#24352C] bg-[#151A17]/95 backdrop-blur-md sticky top-0 z-30">
         <GitriumLogo
           variant="horizontal"
           size="sm"
@@ -173,7 +176,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {/* ==================================================================== */}
       <aside
         className={cn(
-          "fixed top-0 bottom-0 left-0 z-50 md:z-30 w-72 max-w-[82vw] md:w-64 h-screen border-r border-[#24352C] bg-[#151A17] text-[#A8B3AC] flex flex-col justify-between transition-transform duration-200 ease-in-out shadow-2xl md:shadow-none",
+          "fixed top-0 bottom-0 left-0 z-50 md:z-30 w-72 max-w-[82vw] md:w-64 h-screen pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-[#24352C] bg-[#151A17] text-[#A8B3AC] flex flex-col justify-between transition-transform duration-200 ease-in-out shadow-2xl md:shadow-none",
           mobileSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
       >
@@ -270,6 +273,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         {/* Bottom: Sidebar Footer (Pinned to bottom, never scrolls) */}
         <div className="p-4 border-t border-[#24352C] space-y-2 shrink-0">
+          <div className="md:hidden pb-1">
+            <InstallAppButton variant="dashboard-mobile" onAction={() => setMobileSidebarOpen(false)} />
+          </div>
           <div className="flex items-center justify-between text-[11px] text-[#7A857E] font-sans">
             <span className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#159A72]" />
@@ -315,6 +321,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            <InstallAppButton variant="dashboard-desktop" />
             <Link
               href="/analysis"
               className="text-xs font-sans font-semibold px-3.5 py-1.5 rounded-[7px] bg-[#087453] text-white hover:bg-[#159A72] active:scale-[0.96] active:translate-y-[0.5px] transition-all duration-150 shadow-xs"
@@ -330,7 +337,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content Body */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl w-full mx-auto pb-20">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl w-full mx-auto pb-[max(5rem,calc(3rem+env(safe-area-inset-bottom)))]">
           {children}
         </main>
       </div>

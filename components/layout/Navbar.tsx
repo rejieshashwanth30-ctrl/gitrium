@@ -9,6 +9,7 @@ import { NAV_LINKS, MOBILE_NAV_LINKS } from "@/lib/constants";
 import { Menu, X, ArrowRight, Github } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 
 export function Navbar() {
   const pathname = usePathname() || "/";
@@ -185,14 +186,14 @@ export function Navbar() {
     <>
       <header
         className={cn(
-          "sticky top-0 z-40 w-full transition-all duration-200 ease-in-out select-none",
-          "h-[60px] lg:h-[70px]",
+          "sticky top-0 z-40 w-full transition-all duration-200 ease-in-out select-none pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
+          "min-h-[calc(60px+env(safe-area-inset-top))] lg:min-h-[calc(70px+env(safe-area-inset-top))]",
           isScrolled
             ? "bg-[#151A17]/95 backdrop-blur-md border-b border-[#24352C] shadow-sm"
             : "bg-[#151A17] border-b border-[#24352C]/80"
         )}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] lg:h-[70px] flex items-center justify-between">
           {/* LEFT: Gitrium Official Logo */}
           <div className="flex items-center shrink-0 min-w-0">
             <GitriumLogo
@@ -245,6 +246,8 @@ export function Navbar() {
 
           {/* RIGHT: Desktop CTA Actions */}
           <div className="hidden lg:flex items-center gap-3 shrink-0">
+            <InstallAppButton variant="navbar-desktop" />
+
             <Link href={isAuthenticated ? "/dashboard" : "/login"}>
               <Button
                 variant="ghost"
@@ -321,7 +324,7 @@ export function Navbar() {
 
       {/* MOBILE & TABLET DRAWER WITH SOLID GRAPHITE SURFACE */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 top-[60px] lg:top-[70px] z-50 lg:hidden">
+        <div className="fixed inset-0 top-[calc(60px+env(safe-area-inset-top))] lg:top-[calc(70px+env(safe-area-inset-top))] z-50 lg:hidden">
           <div
             className="fixed inset-0 bg-[#151A17]/70 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
@@ -330,7 +333,7 @@ export function Navbar() {
 
           <div
             ref={drawerRef}
-            className="relative bg-[#151A17] border-b border-[#24352C] shadow-2xl px-5 pt-3 pb-6 space-y-3.5 max-h-[calc(100vh-4rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-150"
+            className="relative bg-[#151A17] border-b border-[#24352C] shadow-2xl px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] space-y-3.5 max-h-[calc(100vh-4rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-150"
           >
             {/* Standard Mobile Navigation Links with Smart Active State */}
             <div className="flex flex-col divide-y divide-[#24352C]">
@@ -369,6 +372,8 @@ export function Navbar() {
 
             {/* Auth Actions in Drawer */}
             <div className="pt-3 border-t border-[#24352C] flex flex-col gap-2.5">
+              <InstallAppButton variant="navbar-mobile" onAction={() => setMobileMenuOpen(false)} />
+
               <Link
                 href={isAuthenticated ? "/dashboard" : "/login"}
                 onClick={() => setMobileMenuOpen(false)}

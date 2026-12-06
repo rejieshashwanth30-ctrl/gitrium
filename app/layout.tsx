@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { PRODUCT_INFO } from "@/lib/constants";
+import { PwaProvider } from "@/components/pwa/PwaProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -17,10 +18,27 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#151A17",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://gitrium.dev"),
+  applicationName: "Gitrium",
   title: `${PRODUCT_INFO.name} — ${PRODUCT_INFO.tagline}`,
   description: PRODUCT_INFO.description,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Gitrium",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   keywords: [
     "developer intelligence",
     "code evidence",
@@ -59,9 +77,12 @@ export const metadata: Metadata = {
     images: ["/gitrium-official-logo.png"],
   },
   icons: {
-    icon: "/logo.png",
-    shortcut: "/logo.png",
-    apple: "/logo.png",
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/icons/icon-192x192.png",
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
@@ -73,7 +94,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${ibmPlexMono.variable}`}>
       <body className="min-h-screen bg-[#F7F6F1] text-[#17201B] font-sans antialiased selection:bg-[#DDF4EA] selection:text-[#087453]">
-        {children}
+        <PwaProvider>{children}</PwaProvider>
       </body>
     </html>
   );

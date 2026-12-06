@@ -7,16 +7,20 @@
   --foreground: #17201B;
   --border: #DDE1DC;
 
-  /* Consistent Global Navbar Heights */
+  /* Consistent Global Navbar Heights + Safe Area Insets */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
   --navbar-height-desktop: 70px;
   --navbar-height-mobile: 60px;
-  --navbar-height: var(--navbar-height-mobile);
+  --navbar-height: calc(var(--navbar-height-mobile) + var(--safe-area-top));
   --scroll-offset: calc(var(--navbar-height) + 20px);
 }
 
 @media (min-width: 1024px) {
   :root {
-    --navbar-height: var(--navbar-height-desktop);
+    --navbar-height: calc(var(--navbar-height-desktop) + var(--safe-area-top));
     --scroll-offset: calc(var(--navbar-height) + 20px);
   }
 }

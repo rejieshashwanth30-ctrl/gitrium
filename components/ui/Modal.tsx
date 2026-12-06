@@ -38,7 +38,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = "m
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 overflow-y-auto">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-[#151A17]/60 backdrop-blur-xs transition-opacity"

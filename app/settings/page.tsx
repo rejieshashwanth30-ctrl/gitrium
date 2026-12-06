@@ -5,6 +5,8 @@ import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { gitriumApi } from "@/lib/services/gitriumApiService";
+import { usePwa } from "@/components/pwa/PwaProvider";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import {
   Settings,
   User,
@@ -15,9 +17,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
+  Smartphone,
 } from "lucide-react";
 
 export default function SettingsPage() {
+  const { experience } = usePwa();
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [company, setCompany] = useState("");
@@ -305,6 +309,39 @@ export default function SettingsPage() {
             </button>
           </div>
         </div>
+
+        {/* Application & Device Install */}
+        {(experience.available || experience.isStandalone) && (
+          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 shadow-subtle space-y-4 font-mono">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-[#F7F6F1] flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#159A72]" />
+                <span>Gitrium App Experience</span>
+              </h2>
+              {experience.isStandalone && (
+                <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[#18352B] text-[#159A72] border border-[#27382F] font-semibold">
+                  Installed App
+                </span>
+              )}
+            </div>
+
+            <div className="p-4 rounded-[6px] bg-[#151A17] border border-[#24352C] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-bold text-[#F7F6F1]">
+                  {experience.isStandalone
+                    ? "Running Gitrium in standalone app mode"
+                    : "Install Gitrium on this device"}
+                </div>
+                <p className="text-xs text-[#7A857E] font-sans mt-0.5">
+                  {experience.isStandalone
+                    ? "Gitrium is installed on your device with full standalone app navigation."
+                    : "Launch Gitrium directly from your Home Screen or desktop app launcher."}
+                </p>
+              </div>
+              {!experience.isStandalone && <InstallAppButton variant="settings" />}
+            </div>
+          </div>
+        )}
 
         {/* Danger Zone */}
         <div className="rounded-[11px] border border-[#D97745]/30 bg-[#18201C] p-6 shadow-subtle space-y-3 font-mono">

@@ -25,7 +25,12 @@ const files = [
   "lib/github/languages.ts",
   "lib/ingestion/githubIngestion.ts",
   "lib/db/prisma.ts",
+  "lib/pwa/platform.ts",
+  "lib/constants/index.ts",
+  "lib/config/features.ts",
+  "app/manifest.ts",
   "scripts/run_backend_e2e_verification.ts",
+  "scripts/run_pwa_verification.ts",
 ];
 
 try {
@@ -57,6 +62,17 @@ try {
 
   const compiledScript = path.join(outDir, "scripts", "run_backend_e2e_verification.js");
   execFileSync(process.execPath, [compiledScript], {
+    cwd: rootDir,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      NODE_PATH: path.join(rootDir, "node_modules"),
+      GITRIUM_COMPILED_TEST_DIR: outDir,
+    },
+  });
+
+  const compiledPwaScript = path.join(outDir, "scripts", "run_pwa_verification.js");
+  execFileSync(process.execPath, [compiledPwaScript], {
     cwd: rootDir,
     stdio: "inherit",
     env: {
