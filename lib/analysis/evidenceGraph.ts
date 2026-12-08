@@ -39,6 +39,11 @@ export async function generateUserEvidenceGraph(
         take: 12,
         orderBy: { proficiencyScore: "desc" },
       },
+      codeDefenseSessions: {
+        where: { status: { in: ["COMPLETED", "EXPIRED"] } },
+        orderBy: { completedAt: "desc" },
+        take: 10,
+      },
     },
   });
 
@@ -117,6 +122,33 @@ export async function generateUserEvidenceGraph(
         label: "uses",
       });
     });
+
+    // 3b. Code Defense Verification nodes linked to Repository
+    const latestDefense = (user.codeDefenseSessions || []).find(
+      (s) => s.repositoryId === repo.id
+    );
+    if (latestDefense) {
+      const defenseNodeId = `node-defense-${latestDefense.id}`;
+      nodes.push({
+        id: defenseNodeId,
+        type: "evidence",
+        label: latestDefense.verifiedReasoning
+          ? "Verified Reasoning"
+          : "Code Defense Completed",
+        subLabel: `Commit ${latestDefense.repositoryCommitSha.slice(0, 7)}`,
+        metric: `${latestDefense.overallScore}/100 Defense`,
+        group: "evidence",
+        status: latestDefense.verifiedReasoning ? "verified" : "completed",
+      });
+
+      edges.push({
+        id: `edge-${repoNodeId}-${defenseNodeId}`,
+        source: repoNodeId,
+        target: defenseNodeId,
+        label: "defended",
+        animated: latestDefense.verifiedReasoning,
+      });
+    }
   });
 
   // 4. Skill Nodes linked to developer (filtered strictly to technologies in audited repositories)

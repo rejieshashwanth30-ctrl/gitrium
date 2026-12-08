@@ -8,6 +8,12 @@ import { EvidenceStrengthBadge } from "@/components/ui/Badge";
 import { gitriumApi } from "@/lib/services/gitriumApiService";
 import { Repository } from "@/types";
 import { formatDate } from "@/lib/utils";
+import {
+  ReportTitle,
+  ReportSubheading,
+  ReportBody,
+  ReportMeta,
+} from "@/components/reports/ReportTypography";
 import { FileText, ArrowRight, ShieldCheck, GitFork, Loader2, Sparkles } from "lucide-react";
 import { AnalysisScannerModal } from "@/components/analysis/AnalysisScannerModal";
 
@@ -41,16 +47,16 @@ export default function ReportsPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#24352C]">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-xs font-mono font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-[12px] font-sans font-medium mb-2">
               <FileText className="w-3.5 h-3.5" />
-              <span>EXPORT-READY AUDITS</span>
+              <span>Export-Ready Audits</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold font-mono text-[#F7F6F1] tracking-tight uppercase">
+            <ReportTitle tone="dark">
               Evidence Audit Reports
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#A8B3AC] font-mono">
-              Download, print, or share verifiable technical audits derived from your real code evidence.
-            </p>
+            </ReportTitle>
+            <ReportBody tone="dark" className="mt-1 text-[#A8B3AC]">
+              Download, print, or share verifiable technical audits derived from your repository evidence.
+            </ReportBody>
           </div>
 
           <Button
@@ -65,17 +71,17 @@ export default function ReportsPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center min-h-[30vh] text-[#F7F6F1] font-mono space-y-2">
+          <div className="flex flex-col items-center justify-center min-h-[30vh] text-[#F7F6F1] font-sans space-y-2">
             <Loader2 className="w-6 h-6 animate-spin text-[#159A72]" />
-            <p className="text-xs text-[#A8B3AC]">Loading evidence reports...</p>
+            <ReportMeta tone="dark" className="text-[#A8B3AC]">Loading evidence reports...</ReportMeta>
           </div>
         ) : repositories.length === 0 ? (
-          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-10 text-center space-y-4 font-mono text-[#F7F6F1]">
+          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-10 text-center space-y-4 font-sans text-[#F7F6F1]">
             <GitFork className="w-10 h-10 text-[#7A857E] mx-auto" />
-            <h3 className="text-sm font-bold">No Repositories Synchronized</h3>
-            <p className="text-xs text-[#A8B3AC] max-w-md mx-auto font-sans">
-              Connect your GitHub account and synchronize codebases to generate cryptographic evidence audit reports.
-            </p>
+            <ReportSubheading tone="dark">No Repositories Synchronized</ReportSubheading>
+            <ReportBody tone="dark" className="max-w-md mx-auto text-[#A8B3AC]">
+              Connect your GitHub account to generate evidence audit reports from your repositories.
+            </ReportBody>
             <div className="pt-2">
               <Link href="/github-connect">
                 <Button variant="emerald" size="sm" className="bg-[#087453] hover:bg-[#159A72] text-white">
@@ -85,7 +91,7 @@ export default function ReportsPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4 font-mono">
+          <div className="space-y-4 font-sans">
             {/* Aggregate Multi-Repository Audit Card */}
             {selectedRepos.length > 1 && (
               <div className="p-5 rounded-[11px] border-2 border-[#159A72]/60 bg-[#182820] shadow-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -94,21 +100,21 @@ export default function ReportsPage() {
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-[#F7F6F1]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ReportSubheading tone="dark">
                         Comprehensive Multi-Repository Audit ({selectedRepos.length} Codebases)
-                      </h3>
+                      </ReportSubheading>
                       <EvidenceStrengthBadge strength="Strong Evidence" />
                     </div>
-                    <p className="text-xs text-[#A8B3AC] mt-1 max-w-xl font-sans">
+                    <ReportBody tone="dark" className="mt-1 max-w-xl text-[#A8B3AC]">
                       Combined provenance audit aggregating: {selectedRepos.map((r) => r.name).join(", ")}.
-                    </p>
-                    <div className="flex items-center gap-3 text-[11px] text-[#7A857E] font-mono mt-2">
+                    </ReportBody>
+                    <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#7A857E] font-sans mt-2">
                       <span>{selectedRepos.reduce((acc, r) => acc + (r.commitCount || 0), 0)} Total Commits</span>
                       <span>•</span>
-                      <span>{selectedRepos.length} Repositories In Scope</span>
+                      <span>{selectedRepos.length} Repositories in Scope</span>
                       <span>•</span>
-                      <span className="text-[#159A72] font-semibold">Active Verified Scope</span>
+                      <span className="text-[#159A72] font-medium">Active Verified Scope</span>
                     </div>
                   </div>
                 </div>
@@ -135,13 +141,13 @@ export default function ReportsPage() {
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-[#F7F6F1]">{repo.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ReportSubheading tone="dark">{repo.name}</ReportSubheading>
                       <EvidenceStrengthBadge strength={repo.evidenceStrength} />
                     </div>
-                    <p className="text-xs text-[#A8B3AC] mt-1 max-w-xl font-sans">{repo.description}</p>
-                    <div className="flex items-center gap-3 text-[11px] text-[#7A857E] font-mono mt-2">
-                      <span>Ecosystem: {repo.primaryLanguage || "Ecosystem"}</span>
+                    <ReportBody tone="dark" className="mt-1 max-w-xl text-[#A8B3AC]">{repo.description}</ReportBody>
+                    <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#7A857E] font-sans mt-2">
+                      <span>Language: {repo.primaryLanguage || "Project"}</span>
                       <span>•</span>
                       <span>{repo.commitCount} verified commits</span>
                       <span>•</span>

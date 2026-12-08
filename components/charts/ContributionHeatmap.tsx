@@ -95,37 +95,37 @@ export function ContributionHeatmap({
   };
 
   return (
-    <div className="w-full rounded-[11px] border border-[#27382F] bg-[#18201C] p-5 sm:p-6 text-[#F7F6F1] shadow-subtle">
+    <div className="w-full rounded-[11px] border border-[#27382F] bg-[#18201C] p-5 sm:p-6 text-[#F7F6F1] font-sans shadow-subtle print-avoid-break">
       {/* Header and KPI summary */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 pb-4 border-b border-[#24352C]">
         <div>
-          <h3 className="text-sm sm:text-base font-bold text-[#F7F6F1] flex items-center gap-2">
+          <h3 className="text-[16px] sm:text-[18px] font-semibold text-[#F7F6F1] flex items-center gap-2">
             <GitCommit className="w-4 h-4 text-[#159A72]" />
             <span>Contribution Activity Cadence</span>
           </h3>
-          <p className="text-xs text-[#A8B3AC] mt-0.5 font-sans">
+          <p className="text-[13.5px] text-[#A8B3AC] mt-0.5 leading-[1.55]">
             Your commits, pull requests, and project activity over the past year.
           </p>
         </div>
 
         {/* Subtle Ivory/Green Badges */}
-        <div className="flex items-center gap-2.5 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2.5 text-[12px] font-sans">
           {/* Streak Badge */}
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-[5px] bg-[#151A17] border border-[#27382F]">
             <Flame className="w-3.5 h-3.5 text-[#D97745]" />
-            <span className="text-[#A8B3AC] text-[11px]">{currentStreak} DAY STREAK</span>
+            <span className="text-[#CBD3CE] font-medium">{currentStreak} Day Streak</span>
           </div>
 
           {/* Total Badge */}
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-[5px] bg-[#18352B] border border-[#159A72]/30">
             <TrendingUp className="w-3.5 h-3.5 text-[#159A72]" />
-            <span className="text-[#F7F6F1] font-bold text-[11px]">{totalContributions} CONTRIBUTIONS</span>
+            <span className="text-[#F7F6F1] font-semibold">{totalContributions} Contributions</span>
           </div>
         </div>
       </div>
 
       {/* Month Labels Bar */}
-      <div className="hidden sm:flex justify-between text-[11px] text-[#7A857E] font-mono mb-2 px-1">
+      <div className="hidden sm:flex justify-between text-[12px] text-[#7A857E] font-sans mb-2 px-1">
         {months.map((m, idx) => (
           <span key={idx}>{m}</span>
         ))}
@@ -133,12 +133,12 @@ export function ContributionHeatmap({
 
       {/* Grid Canvas — Horizontal Scroll Container without Page Overflow */}
       {isLoading ? (
-        <div className="flex items-center justify-center h-28 font-mono text-xs text-[#7A857E] gap-2">
+        <div className="flex items-center justify-center h-28 font-sans text-[13px] text-[#7A857E] gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#159A72]" />
           <span>Indexing temporal commits...</span>
         </div>
       ) : heatmapDays.length === 0 ? (
-        <div className="flex items-center justify-center h-28 font-mono text-xs text-[#7A857E]">
+        <div className="flex items-center justify-center h-28 font-sans text-[13px] text-[#7A857E]">
           <span>No contribution events recorded yet. Synchronize your repositories to populate cadence.</span>
         </div>
       ) : (
@@ -165,26 +165,26 @@ export function ContributionHeatmap({
       )}
 
       {/* Footer Info & Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-3 border-t border-[#24352C] text-xs font-mono text-[#7A857E]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-3 border-t border-[#24352C] text-[12px] font-sans text-[#7A857E]">
         <div>
           {hoveredCell ? (
             <span className="text-[#F7F6F1]">
-              <strong className="text-[#159A72]">{hoveredCell.count}</strong> contributions on {hoveredCell.date}
+              <strong className="text-[#159A72] font-semibold">{hoveredCell.count}</strong> contributions on {hoveredCell.date}
             </span>
           ) : (
-            <span>Hover over squares to inspect daily audit nodes</span>
+            <span>Hover over squares to inspect daily activity counts</span>
           )}
         </div>
 
         {/* Legend */}
         <div className="flex items-center gap-1.5 self-end sm:self-auto">
-          <span className="text-[10px]">Less</span>
+          <span className="text-[12px]">Less</span>
           <div className="w-2.5 h-2.5 rounded-[2px] bg-[#303934]" />
           <div className="w-2.5 h-2.5 rounded-[2px] bg-[#104938]" />
           <div className="w-2.5 h-2.5 rounded-[2px] bg-[#0E7051]" />
           <div className="w-2.5 h-2.5 rounded-[2px] bg-[#159A72]" />
           <div className="w-2.5 h-2.5 rounded-[2px] bg-[#10B981]" />
-          <span className="text-[10px]">More</span>
+          <span className="text-[12px]">More</span>
         </div>
       </div>
     </div>

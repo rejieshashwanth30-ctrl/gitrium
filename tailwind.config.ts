@@ -42,15 +42,12 @@ const config: Config = {
         sans: [
           "var(--font-inter)",
           "Inter",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "Segoe UI",
-          "Roboto",
+          "Arial",
+          "Helvetica",
           "sans-serif",
         ],
         mono: [
-          "var(--font-mono)",
-          "IBM Plex Mono",
+          "ui-monospace",
           "SFMono-Regular",
           "Menlo",
           "Monaco",

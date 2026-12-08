@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { ReportTitle, ReportBody, ReportSubheading } from "@/components/reports/ReportTypography";
 
 const AI_SYNTHESIS_STEPS = [
   {
@@ -151,34 +152,36 @@ export default function AnalysisEnginePage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 font-sans">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#24352C]">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-xs font-mono font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-[12px] font-medium mb-2">
               <Scan className="w-3.5 h-3.5" />
-              <span>PROJECT ANALYSIS &amp; INSIGHTS</span>
+              <span>Project Analysis &amp; Insights</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold font-mono text-[#F7F6F1] tracking-tight uppercase">
+            <ReportTitle tone="dark">
               Project Analysis
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#A8B3AC] font-sans">
+            </ReportTitle>
+            <ReportBody tone="dark" className="mt-1 text-[#A8B3AC]">
               Gitrium reviews your project structure, technologies, activity, and development history.
-            </p>
+            </ReportBody>
           </div>
         </div>
 
         {/* Engine Setup Card */}
         {isLoadingRepos ? (
-          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center font-mono text-xs text-[#7A857E] flex items-center justify-center gap-2">
+          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center font-sans text-[13px] text-[#7A857E] flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-[#159A72]" />
             <span>Loading connected projects...</span>
           </div>
         ) : repositories.length === 0 ? (
-          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center font-mono text-xs text-[#7A857E] space-y-3">
+          <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center font-sans text-[14px] text-[#A8B3AC] space-y-3">
             <GitFork className="w-8 h-8 text-[#2E3E34] mx-auto" />
-            <h3 className="text-sm font-bold text-[#F7F6F1]">No Projects Available for Analysis</h3>
-            <p className="font-sans">Connect and synchronize GitHub repositories to begin running automated project analysis.</p>
+            <ReportSubheading tone="dark">No Projects Available for Analysis</ReportSubheading>
+            <ReportBody tone="dark" className="text-[#A8B3AC]">
+              Connect your GitHub repositories to begin running automated project analysis.
+            </ReportBody>
             <div className="pt-2">
               <Link href="/github-connect">
                 <Button variant="emerald" size="sm" className="bg-[#087453] hover:bg-[#159A72] text-white">
@@ -190,8 +193,8 @@ export default function AnalysisEnginePage() {
         ) : (
           <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 sm:p-7 shadow-subtle">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-              <div className="md:col-span-8 space-y-3 font-mono">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#7A857E]">
+              <div className="md:col-span-8 space-y-3 font-sans">
+                <label className="block text-[13px] font-semibold text-[#A8B3AC]">
                   Target Project for Analysis
                 </label>
 
@@ -206,7 +209,7 @@ export default function AnalysisEnginePage() {
                     setAiStep(0);
                     setGeneratedReportId(null);
                   }}
-                  className="w-full bg-[#151A17] border border-[#2E3E34] rounded-[6px] px-3.5 py-2.5 text-xs sm:text-sm text-[#F7F6F1] focus:outline-none focus:border-[#159A72]"
+                  className="w-full bg-[#151A17] border border-[#2E3E34] rounded-[6px] px-3.5 py-2.5 text-[14px] text-[#F7F6F1] focus:outline-none focus:border-[#159A72]"
                 >
                   {repositories.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -215,9 +218,9 @@ export default function AnalysisEnginePage() {
                   ))}
                 </select>
 
-                <p className="text-xs text-[#A8B3AC] font-sans">
-                  Gitrium will review project code, commits, and packages, then update your AI insights and skill profile.
-                </p>
+                <ReportBody tone="dark" className="text-[#A8B3AC]">
+                  Gitrium reviews project code, commits, and dependencies, then updates your engineering insights and skill profile.
+                </ReportBody>
               </div>
 
               <div className="md:col-span-4 flex flex-col gap-2.5">
@@ -258,25 +261,25 @@ export default function AnalysisEnginePage() {
         {/* Live Execution Console */}
         {(isRunning || isCompleted) && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center text-xs font-mono">
+            <div className="flex justify-between items-center text-[13px] font-sans">
               <span className="text-[#159A72] font-semibold flex items-center gap-1.5">
                 {isRunning ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     <span>
                       {phase === "ast"
-                        ? "STAGE 1: REVIEWING PROJECT STRUCTURE & ACTIVITY..."
-                        : "STAGE 2: PREPARING AI INSIGHTS & RECOMMENDATIONS..."}
+                        ? "Stage 1: Reviewing project structure and commit history..."
+                        : "Stage 2: Preparing engineering insights and recommendations..."}
                     </span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#159A72]" />
-                    <span>PROJECT ANALYSIS &amp; INSIGHTS COMPLETE</span>
+                    <span>Project analysis and insights complete</span>
                   </>
                 )}
               </span>
-              <span className="text-[#F7F6F1] font-bold">{progressPercent}%</span>
+              <span className="text-[#F7F6F1] font-semibold tabular-nums">{progressPercent}%</span>
             </div>
 
             <div className="h-2 w-full bg-[#18201C] rounded-[4px] overflow-hidden border border-[#27382F]">
@@ -289,32 +292,32 @@ export default function AnalysisEnginePage() {
               />
             </div>
 
-            {/* Terminal Window */}
-            <div className="rounded-[11px] border border-[#27382F] bg-[#151A17] p-5 font-mono text-xs space-y-4 text-[#F7F6F1] shadow-inner">
-              <div className="flex items-center justify-between pb-3 border-b border-[#24352C] text-[#7A857E] text-[11px]">
-                <div className="flex items-center gap-2">
+            {/* Analysis Execution Window */}
+            <div className="rounded-[11px] border border-[#27382F] bg-[#151A17] p-5 font-sans text-[13px] space-y-4 text-[#F7F6F1] shadow-inner">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#24352C] text-[#7A857E] text-[12px]">
+                <div className="flex items-center gap-2 font-mono">
                   <Terminal className="w-3.5 h-3.5 text-[#159A72]" />
                   <span>gitrium-analysis-engine — target: {selectedRepo?.fullName || "project"}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 font-sans">
                   <span className={cn(
-                    "px-2 py-0.5 rounded text-[10px] font-bold",
+                    "px-2 py-0.5 rounded text-[12px] font-medium",
                     phase === "ast" ? "bg-[#18352B] text-[#159A72]" : "bg-[#18201C] text-[#7A857E]"
                   )}>
-                    STAGE 1: PROJECT REVIEW
+                    Stage 1: Project Review
                   </span>
                   <span className={cn(
-                    "px-2 py-0.5 rounded text-[10px] font-bold",
+                    "px-2 py-0.5 rounded text-[12px] font-medium",
                     phase === "ai" || phase === "completed" ? "bg-[#18352B] text-[#159A72]" : "bg-[#18201C] text-[#7A857E]"
                   )}>
-                    STAGE 2: AI INSIGHTS
+                    Stage 2: Engineering Insights
                   </span>
                 </div>
               </div>
 
               {/* Stage 1 Checklist */}
-              <div className="space-y-2">
-                <div className="text-[10px] uppercase font-bold text-[#7A857E] tracking-wider">
+              <div className="space-y-2.5">
+                <div className="text-[12px] font-semibold text-[#A8B3AC]">
                   Phase 1: Project &amp; Contribution Review
                 </div>
                 <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
@@ -340,8 +343,8 @@ export default function AnalysisEnginePage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-xs leading-none mb-0.5">{stage.title}</div>
-                          <div className="text-[11px] text-[#7A857E] font-sans">{stage.description}</div>
+                          <div className="font-semibold text-[13.5px] leading-snug">{stage.title}</div>
+                          <div className="text-[12.5px] text-[#7A857E]">{stage.description}</div>
                         </div>
                       </div>
                     );
@@ -351,10 +354,10 @@ export default function AnalysisEnginePage() {
 
               {/* Stage 2 Checklist */}
               {(phase === "ai" || phase === "completed") && (
-                <div className="space-y-2 pt-3 border-t border-[#24352C]">
-                  <div className="text-[10px] uppercase font-bold text-[#159A72] tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3 h-3 text-[#159A72]" />
-                    <span>Phase 2: AI Insights &amp; Recommendations</span>
+                <div className="space-y-2.5 pt-3 border-t border-[#24352C]">
+                  <div className="text-[12px] font-semibold text-[#159A72] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#159A72]" />
+                    <span>Phase 2: Insights &amp; Recommendations</span>
                   </div>
                   <div className="space-y-2 pl-1">
                     {AI_SYNTHESIS_STEPS.map((step, idx) => {
@@ -379,8 +382,8 @@ export default function AnalysisEnginePage() {
                             )}
                           </div>
                           <div>
-                            <div className="font-semibold text-xs leading-none mb-0.5">{step.title}</div>
-                            <div className="text-[11px] text-[#7A857E] font-sans">{step.description}</div>
+                            <div className="font-semibold text-[13.5px] leading-snug">{step.title}</div>
+                            <div className="text-[12.5px] text-[#7A857E]">{step.description}</div>
                           </div>
                         </div>
                       );
@@ -396,10 +399,10 @@ export default function AnalysisEnginePage() {
         {aiInsights && (
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-mono font-bold text-[#F7F6F1] tracking-wider uppercase flex items-center gap-2">
+              <ReportSubheading tone="dark" className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#159A72]" />
                 <span>Your Project Insights</span>
-              </h2>
+              </ReportSubheading>
             </div>
             <AiInterpretationSection
               insights={aiInsights}

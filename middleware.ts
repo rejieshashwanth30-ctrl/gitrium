@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   "/evidence",
   "/integrity",
   "/analysis",
+  "/code-defense",
   "/career",
   "/reports",
   "/settings",

@@ -21,6 +21,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ReportTitle, ReportBody, ReportSubheading, ReportCode } from "@/components/reports/ReportTypography";
 
 export default function EvidenceExplorerPage() {
   const [evidenceNodes, setEvidenceNodes] = useState<EvidenceNode[]>([]);
@@ -130,24 +131,24 @@ export default function EvidenceExplorerPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 font-sans">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#24352C]">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-xs font-mono font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-[12px] font-medium mb-2">
               <FileCode className="w-3.5 h-3.5" />
-              <span>PROJECT EVIDENCE</span>
+              <span>Project Evidence</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold font-mono text-[#F7F6F1] tracking-tight uppercase">
+            <ReportTitle tone="dark">
               Evidence Explorer
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#A8B3AC] font-sans">
+            </ReportTitle>
+            <ReportBody tone="dark" className="mt-1 text-[#A8B3AC]">
               Explore the project activity and evidence behind your Gitrium insights.
-            </p>
+            </ReportBody>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-[#7A857E]">
+            <span className="text-[13px] font-sans text-[#7A857E]">
               Total Evidence Signals: {evidenceNodes.length}
             </span>
           </div>
@@ -162,17 +163,17 @@ export default function EvidenceExplorerPage() {
               placeholder="Search by keyword, skill, or project..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-[6px] bg-[#151A17] border border-[#2E3E34] text-xs font-mono text-[#F7F6F1] placeholder-[#7A857E] focus:outline-none focus:border-[#159A72]"
+              className="w-full pl-9 pr-4 py-2 rounded-[6px] bg-[#151A17] border border-[#2E3E34] text-[13.5px] font-sans text-[#F7F6F1] placeholder-[#7A857E] focus:outline-none focus:border-[#159A72]"
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5 w-full sm:w-auto font-mono">
+          <div className="flex flex-wrap gap-1.5 w-full sm:w-auto font-sans">
             {sourceTypes.map((t) => (
               <button
                 key={t.value}
                 onClick={() => setSelectedType(t.value)}
                 className={cn(
-                  "px-3 py-1 rounded-[6px] text-xs transition-colors",
+                  "px-3 py-1 rounded-[6px] text-[13px] transition-colors",
                   selectedType === t.value
                     ? "bg-[#087453] text-[#F7F6F1] font-semibold border border-[#159A72]"
                     : "bg-[#151A17] text-[#A8B3AC] border border-[#27382F] hover:bg-[#1E2822] hover:text-[#F7F6F1]"
@@ -190,14 +191,14 @@ export default function EvidenceExplorerPage() {
             <div className="w-12 h-12 rounded-[8px] bg-[#151A17] border border-[#2E3E34] text-[#159A72] flex items-center justify-center mx-auto">
               <FileCode className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold font-mono text-[#F7F6F1]">
+            <ReportSubheading tone="dark">
               {!githubConnected ? "GitHub not connected." : "Insufficient evidence for a reliable evidence index."}
-            </h3>
-            <p className="text-xs text-[#A8B3AC] font-mono max-w-md mx-auto">
+            </ReportSubheading>
+            <ReportBody tone="dark" className="max-w-md mx-auto text-[#A8B3AC]">
               {!githubConnected
-                ? "Connect GitHub to begin your analysis and populate cryptographic evidence nodes from your code."
-                : "Evidence nodes are extracted directly from repository commit DAGs, pull request merges, and language manifests upon synchronization."}
-            </p>
+                ? "Connect GitHub to begin your analysis and populate verifiable evidence nodes from your code."
+                : "Evidence nodes are extracted directly from repository commit histories, pull request merges, and language manifests upon synchronization."}
+            </ReportBody>
             {!githubConnected && (
               <div className="pt-2">
                 <Link href="/github-connect">
@@ -215,7 +216,7 @@ export default function EvidenceExplorerPage() {
           </div>
         ) : filteredNodes.length === 0 ? (
           <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center space-y-2">
-            <p className="text-sm font-mono text-[#A8B3AC]">No evidence nodes matched your filter criteria.</p>
+            <p className="text-[14px] font-sans text-[#A8B3AC]">No evidence nodes matched your filter criteria.</p>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -234,18 +235,18 @@ export default function EvidenceExplorerPage() {
                     </div>
 
                     <div>
-                      <div className="flex items-center gap-2 font-mono">
-                        <span className="text-xs font-bold text-[#F7F6F1] hover:text-[#159A72] transition-colors">
+                      <div className="flex flex-wrap items-center gap-2 font-sans">
+                        <span className="text-[14px] font-semibold text-[#F7F6F1] hover:text-[#159A72] transition-colors">
                           {node.sourceName}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#151A17] text-[#A8B3AC] border border-[#24352C]">
+                        <span className="text-[12px] px-2 py-0.5 rounded-[4px] bg-[#151A17] text-[#A8B3AC] border border-[#24352C]">
                           {node.sourceType}
                         </span>
                       </div>
-                      <p className="text-xs text-[#A8B3AC] mt-0.5 line-clamp-1 font-sans">{node.description}</p>
-                      <div className="flex items-center gap-2 mt-1">
+                      <p className="text-[13.5px] text-[#A8B3AC] mt-0.5 line-clamp-1">{node.description}</p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
                         {node.associatedSkills.map((sk, idx) => (
-                          <span key={idx} className="text-[10px] font-mono text-[#7A857E]">
+                          <span key={idx} className="text-[12px] text-[#7A857E]">
                             #{sk}
                           </span>
                         ))}
@@ -253,8 +254,8 @@ export default function EvidenceExplorerPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-center font-mono text-xs">
-                    <span className="text-[#7A857E] text-[11px]">{node.timestamp}</span>
+                  <div className="flex items-center gap-3 self-end sm:self-center font-sans text-[12px]">
+                    <span className="text-[#7A857E]">{node.timestamp}</span>
                     <EvidenceStrengthBadge strength={node.strength} />
                   </div>
                 </div>
@@ -270,40 +271,40 @@ export default function EvidenceExplorerPage() {
             onClose={() => setActiveNode(null)}
             size="md"
             title="Evidence Node Verification"
-            description="AST hash and provenance record"
+            description="Provenance and traceability record"
           >
-            <div className="space-y-4 text-[#17201B]">
-              <div className="p-4 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC] space-y-2 font-mono text-xs">
+            <div className="space-y-4 text-[#17201B] font-sans">
+              <div className="p-4 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC] space-y-2 text-[13.5px]">
                 <div>
-                  <span className="text-[#7A857E]">Source: </span>
-                  <span className="text-[#17201B] font-bold">{activeNode.sourceName}</span>
+                  <span className="text-[#56635C]">Source: </span>
+                  <span className="text-[#17201B] font-semibold">{activeNode.sourceName}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[#56635C]">Identifier: </span>
+                  <ReportCode>{activeNode.sourceIdentifier}</ReportCode>
                 </div>
                 <div>
-                  <span className="text-[#7A857E]">Identifier: </span>
-                  <span className="text-[#159A72] font-semibold">{activeNode.sourceIdentifier}</span>
-                </div>
-                <div>
-                  <span className="text-[#7A857E]">Type: </span>
+                  <span className="text-[#56635C]">Type: </span>
                   <span className="text-[#17201B]">{activeNode.sourceType}</span>
                 </div>
                 <div>
-                  <span className="text-[#7A857E]">Weight: </span>
-                  <span className="text-[#087453] font-bold">{activeNode.weight} / 100</span>
+                  <span className="text-[#56635C]">Weight: </span>
+                  <span className="text-[#087453] font-semibold tabular-nums">{activeNode.weight} / 100</span>
                 </div>
               </div>
 
               {/* AI Provenance Assessment */}
-              <div className="p-3.5 rounded-[6px] bg-[#18201C] border border-[#27382F] text-[#F7F6F1] space-y-1.5 font-mono text-xs">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#159A72] uppercase tracking-wider">
+              <div className="p-3.5 rounded-[6px] bg-[#18201C] border border-[#27382F] text-[#F7F6F1] space-y-1.5 text-[13.5px]">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#159A72]">
                   <Sparkles className="w-3.5 h-3.5 text-[#159A72]" />
-                  <span>AI Provenance Assessment</span>
+                  <span>Provenance Assessment</span>
                 </div>
-                <p className="text-[11px] text-[#A8B3AC] leading-relaxed font-sans">
-                  Evidence node anchors {activeNode.sourceType.toLowerCase()} verification directly to repository commit trees. Contributes {activeNode.weight} weight points to developer&apos;s verified skills profile.
+                <p className="text-[13px] text-[#CBD3CE] leading-[1.55]">
+                  Evidence node anchors {activeNode.sourceType.toLowerCase()} verification directly to repository commit trees and contributes {activeNode.weight} weight points to the verified skills profile.
                 </p>
               </div>
 
-              <p className="text-xs text-[#56635C] leading-relaxed font-sans">{activeNode.description}</p>
+              <p className="text-[13.5px] text-[#56635C] leading-[1.6]">{activeNode.description}</p>
 
               <div className="pt-1 flex justify-end">
                 <Button variant="secondary" size="sm" onClick={() => setActiveNode(null)}>

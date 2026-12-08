@@ -29,14 +29,14 @@ export function Badge({ children, variant = "default", size = "sm", className, i
   };
 
   const sizes = {
-    sm: "px-2 py-0.5 text-[11px] gap-1",
-    md: "px-2.5 py-1 text-xs gap-1.5",
+    sm: "px-2 py-0.5 text-[12px] gap-1",
+    md: "px-2.5 py-1 text-[13px] gap-1.5",
   };
 
   return (
     <span
       className={cn(
-        "inline-flex items-center font-medium font-mono rounded-[5px] border transition-colors select-none",
+        "inline-flex items-center font-medium font-sans tracking-normal rounded-[5px] border transition-colors select-none",
         variants[variant],
         sizes[size],
         className
@@ -61,7 +61,7 @@ export function EvidenceStrengthBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] text-[11px] font-mono font-medium border select-none",
+        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] text-[12px] font-sans font-medium border select-none",
         isStrong
           ? "bg-[#DDF4EA] text-[#087453] border-[#B7E7D4]"
           : isModerate

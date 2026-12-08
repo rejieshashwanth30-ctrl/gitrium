@@ -773,6 +773,115 @@ class ProductionGitriumApiService implements IGitriumService {
       return null;
     }
   }
+
+  async getCodeDefenseOverview(): Promise<{ repositories: any[]; sessions: any[] } | null> {
+    try {
+      const res = await fetch("/api/code-defense", { cache: "no-store" });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      console.warn("Code Defense overview fetch error:", e);
+      return null;
+    }
+  }
+
+  async startCodeDefenseSession(repositoryId: string): Promise<{
+    success: boolean;
+    session?: any;
+    error?: string;
+    code?: string;
+  }> {
+    try {
+      const res = await fetch("/api/code-defense/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: data?.error || "Code Defense is temporarily unavailable. Your repository data is safe.",
+          code: data?.code,
+        };
+      }
+      return { success: true, session: data.session };
+    } catch {
+      return {
+        success: false,
+        error: "Code Defense is temporarily unavailable. Your repository data is safe.",
+      };
+    }
+  }
+
+  async getCodeDefenseSession(sessionId: string): Promise<any | null> {
+    try {
+      const res = await fetch(`/api/code-defense/session/${encodeURIComponent(sessionId)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.session || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async submitCodeDefenseAnswer(
+    sessionId: string,
+    payload: { questionId: string; answer: string; completeEarly?: boolean }
+  ): Promise<{
+    success: boolean;
+    answer?: any;
+    sessionCompleted?: boolean;
+    error?: string;
+    code?: string;
+  }> {
+    try {
+      const res = await fetch(
+        `/api/code-defense/session/${encodeURIComponent(sessionId)}/answer`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: data?.error || "Failed to evaluate answer.",
+          code: data?.code,
+        };
+      }
+      return data;
+    } catch {
+      return {
+        success: false,
+        error: "Network interruption. Your text has been preserved — please retry submitting.",
+      };
+    }
+  }
+
+  async updateCodeDefenseSession(
+    sessionId: string,
+    payload: { action?: "complete" | "expire"; isPubliclyShared?: boolean }
+  ): Promise<{ success: boolean; session?: any; error?: string }> {
+    try {
+      const res = await fetch(`/api/code-defense/session/${encodeURIComponent(sessionId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data?.error || "Failed to update session." };
+      }
+      return { success: true, session: data.session };
+    } catch {
+      return { success: false, error: "Network error updating session." };
+    }
+  }
 }
 
 export const gitriumApi = new ProductionGitriumApiService();

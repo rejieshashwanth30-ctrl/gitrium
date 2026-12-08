@@ -48,6 +48,7 @@ export const DASHBOARD_NAV = [
   { label: "Skills", href: "/skills", icon: "Cpu" },
   { label: "Evidence", href: "/evidence", icon: "FileCode" },
   { label: "Code Integrity", href: "/integrity", icon: "ShieldCheck" },
+  { label: "Code Defense", href: "/code-defense", icon: "ClipboardCheck" },
   { label: "Project Analysis", href: "/analysis", icon: "Scan" },
   ...(FEATURE_FLAGS.CAREER_MATCH
     ? [{ label: "Career Match", href: "/career", icon: "Briefcase" }]

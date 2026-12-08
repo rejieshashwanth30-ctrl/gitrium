@@ -12,6 +12,7 @@ import {
   Compass,
 } from "lucide-react";
 import Link from "next/link";
+import { ReportCode, ReportMeta, ReportBody, ReportSubheading } from "@/components/reports/ReportTypography";
 
 interface AiInterpretationSectionProps {
   insights: StructuredAIInsights | null;
@@ -47,26 +48,26 @@ export function AiInterpretationSection({
 
   if (!insights) {
     return (
-      <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 text-[#F7F6F1] shadow-subtle space-y-3">
+      <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 text-[#F7F6F1] font-sans shadow-subtle space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#159A72] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-[#159A72]">
             <Sparkles className="w-4 h-4 text-[#159A72]" />
-            <span>AI Insights</span>
+            <span>Engineering Insights</span>
           </div>
           {onRefresh && (
             <button
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="text-xs font-mono text-[#A8B3AC] hover:text-[#F7F6F1] flex items-center gap-1.5 transition-colors"
+              className="text-[13px] font-sans text-[#A8B3AC] hover:text-[#F7F6F1] flex items-center gap-1.5 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
               Generate Insights
             </button>
           )}
         </div>
-        <p className="text-xs font-mono text-[#7A857E]">
+        <ReportBody tone="dark" className="text-[#A8B3AC]">
           Gitrium has not generated insights yet. Connect your GitHub account to review your projects and skills.
-        </p>
+        </ReportBody>
       </div>
     );
   }
@@ -84,25 +85,25 @@ export function AiInterpretationSection({
   } = insights;
 
   return (
-    <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 sm:p-7 text-[#F7F6F1] shadow-subtle space-y-6">
+    <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 sm:p-7 text-[#F7F6F1] font-sans shadow-subtle space-y-6">
       {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#24352C]">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[10px] font-mono font-bold text-[#159A72] uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[12px] font-medium text-[#159A72]">
               <Sparkles className="w-3 h-3 text-[#159A72]" />
-              AI Insights
+              Engineering Insights
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#151A17] border border-[#24352C] text-[10px] font-mono text-[#A8B3AC]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#151A17] border border-[#24352C] text-[12px] text-[#A8B3AC]">
               Based on GitHub Evidence
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold font-mono text-[#F7F6F1] tracking-tight">
-            WHAT YOUR WORK SHOWS
+          <h2 className="text-[18px] sm:text-[20px] font-semibold text-[#F7F6F1] tracking-normal">
+            What Your Work Shows
           </h2>
-          <p className="text-xs text-[#A8B3AC] font-sans">
-            Gitrium looks at your GitHub activity and explains what your work may indicate about your skills, strengths, growth areas, and career direction.
-          </p>
+          <ReportBody tone="dark" className="text-[#A8B3AC]">
+            Gitrium reviews your GitHub activity and summarizes what your project work indicates about your skills, strengths, growth areas, and career direction.
+          </ReportBody>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -110,7 +111,7 @@ export function AiInterpretationSection({
             <button
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#2E3E34] bg-[#151A17] hover:bg-[#24352C] text-xs font-mono text-[#F7F6F1] transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#2E3E34] bg-[#151A17] hover:bg-[#24352C] text-[13px] font-medium text-[#F7F6F1] transition-colors disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#159A72]" : ""}`} />
               <span>{isRefreshing ? "Updating..." : "Update Insights"}</span>
@@ -118,7 +119,7 @@ export function AiInterpretationSection({
           )}
           <Link
             href="/analysis"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] border border-[#27382F] bg-[#18352B] text-xs font-mono text-[#159A72] hover:bg-[#1f4336] transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] border border-[#27382F] bg-[#18352B] text-[13px] font-medium text-[#159A72] hover:bg-[#1f4336] transition-colors"
           >
             <span>Project Analysis</span>
             <ArrowRight className="w-3 h-3" />
@@ -128,106 +129,106 @@ export function AiInterpretationSection({
 
       {/* Executive Summary Block (Desktop & Tablet) */}
       <div className="hidden md:block p-4 sm:p-5 rounded-[8px] bg-[#151A17] border-l-2 border-[#159A72] border-y border-r border-[#24352C] space-y-2">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#7A857E]">
-          <span className="uppercase tracking-wider font-bold text-[#159A72]">
-            Gitrium studied your GitHub activity. Here&apos;s what stands out:
+        <div className="flex items-center justify-between text-[12px] text-[#7A857E]">
+          <span className="font-semibold text-[#159A72]">
+            Summary of Findings
           </span>
           <span>{new Date(generatedAt).toLocaleDateString()}</span>
         </div>
-        <p className="text-xs sm:text-sm text-[#F7F6F1] leading-relaxed font-sans">
+        <ReportBody tone="dark" className="text-[#F7F6F1]">
           {summary}
-        </p>
+        </ReportBody>
       </div>
 
       {/* MOBILE COMPACT STREAMLINED VIEW (< 768px) */}
-      <div className="block md:hidden space-y-4 font-mono">
-        <p className="text-xs text-[#159A72] font-semibold uppercase tracking-wider">
-          Here&apos;s what Gitrium found in your work:
+      <div className="block md:hidden space-y-4 font-sans">
+        <p className="text-[13px] text-[#159A72] font-semibold">
+          Summary of Findings
         </p>
 
         {/* 1. Your Strength */}
         {strengths.length > 0 ? (
-          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1">
-            <div className="flex items-center gap-1.5 text-[#159A72] text-[11px] font-bold uppercase">
+          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#159A72] text-[12px] font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#159A72] shrink-0" />
-              <span>Your Strength</span>
+              <span>Primary Strength</span>
             </div>
-            <p className="text-xs font-bold text-[#F7F6F1]">{strengths[0].title}</p>
-            <p className="text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+            <p className="text-[15px] font-semibold text-[#F7F6F1]">{strengths[0].title}</p>
+            <ReportBody tone="dark" className="text-[#A8B3AC]">
               {strengths[0].explanation}
-            </p>
+            </ReportBody>
           </div>
         ) : (
-          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1">
-            <div className="flex items-center gap-1.5 text-[#7A857E] text-[11px] font-bold uppercase">
+          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#7A857E] text-[12px] font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#7A857E] shrink-0" />
-              <span>Your Strength</span>
+              <span>Primary Strength</span>
             </div>
-            <p className="text-[11px] text-[#7A857E] font-sans leading-relaxed">
+            <ReportBody tone="dark" className="text-[#7A857E]">
               Connect your active GitHub repositories to discover your code-backed strengths.
-            </p>
+            </ReportBody>
           </div>
         )}
 
         {/* 2. Growing Skill */}
         {emergingSkills.length > 0 && (
-          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1">
-            <div className="flex items-center gap-1.5 text-[#D97745] text-[11px] font-bold uppercase">
+          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#D97745] text-[12px] font-semibold">
               <TrendingUp className="w-3.5 h-3.5 text-[#D97745] shrink-0" />
               <span>Growing Skill</span>
             </div>
-            <p className="text-xs font-bold text-[#F7F6F1]">{emergingSkills[0].skill}</p>
-            <p className="text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+            <p className="text-[15px] font-semibold text-[#F7F6F1]">{emergingSkills[0].skill}</p>
+            <ReportBody tone="dark" className="text-[#A8B3AC]">
               {emergingSkills[0].explanation}
-            </p>
+            </ReportBody>
           </div>
         )}
 
         {/* 3. Career Direction */}
         {careerSignals.length > 0 && (
-          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1">
-            <div className="flex items-center gap-1.5 text-[#159A72] text-[11px] font-bold uppercase">
+          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#159A72] text-[12px] font-semibold">
               <Compass className="w-3.5 h-3.5 text-[#159A72] shrink-0" />
               <span>Career Direction</span>
             </div>
-            <p className="text-xs font-bold text-[#F7F6F1]">{careerSignals[0].role}</p>
-            <p className="text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+            <p className="text-[15px] font-semibold text-[#F7F6F1]">{careerSignals[0].role}</p>
+            <ReportBody tone="dark" className="text-[#A8B3AC]">
               {careerSignals[0].explanation}
-            </p>
+            </ReportBody>
           </div>
         )}
 
         {/* 4. Next Step */}
         {recommendedNextSteps.length > 0 && (
-          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1">
-            <div className="flex items-center gap-1.5 text-[#D97745] text-[11px] font-bold uppercase">
+          <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#D97745] text-[12px] font-semibold">
               <Lightbulb className="w-3.5 h-3.5 text-[#D97745] shrink-0" />
               <span>Next Step</span>
             </div>
-            <p className="text-xs font-bold text-[#F7F6F1]">{recommendedNextSteps[0].title}</p>
-            <p className="text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+            <p className="text-[15px] font-semibold text-[#F7F6F1]">{recommendedNextSteps[0].title}</p>
+            <ReportBody tone="dark" className="text-[#A8B3AC]">
               {recommendedNextSteps[0].reason}
-            </p>
+            </ReportBody>
           </div>
         )}
 
         {/* Mobile Expandable "Why this insight?" */}
-        <details className="group pt-2 border-t border-[#24352C] text-xs">
-          <summary className="cursor-pointer text-[#159A72] hover:text-[#2dd4bf] text-[11px] font-medium py-1 select-none flex items-center justify-between">
-            <span>Why this insight? View full summary</span>
+        <details className="group pt-2 border-t border-[#24352C] text-[13px]">
+          <summary className="cursor-pointer text-[#159A72] hover:text-[#2dd4bf] text-[13px] font-medium py-1 select-none flex items-center justify-between">
+            <span>View full summary</span>
             <span className="text-[#7A857E] group-open:rotate-180 transition-transform">▾</span>
           </summary>
-          <div className="pt-2 pb-1 space-y-2.5 text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+          <div className="pt-2 pb-1 space-y-2.5 text-[14px] text-[#A8B3AC] leading-[1.6]">
             <p>{summary}</p>
             {developmentAreas.length > 0 && (
-              <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C] space-y-0.5">
-                <span className="text-[10px] uppercase font-mono text-[#D97745] font-bold block">
-                  What you could improve:
+              <div className="p-3 rounded bg-[#151A17] border border-[#24352C] space-y-1">
+                <span className="text-[12px] text-[#D97745] font-semibold block">
+                  Areas for Improvement
                 </span>
-                <span className="font-mono text-xs text-[#F7F6F1] font-semibold block">
+                <span className="text-[14px] text-[#F7F6F1] font-semibold block">
                   {developmentAreas[0].title}
                 </span>
-                <span>{developmentAreas[0].explanation}</span>
+                <span className="text-[13.5px] text-[#A8B3AC] block">{developmentAreas[0].explanation}</span>
               </div>
             )}
           </div>
@@ -238,24 +239,24 @@ export function AiInterpretationSection({
       <div className="hidden md:grid md:grid-cols-3 gap-4">
         {/* Card 1: Your Strengths */}
         <div className="p-4 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#159A72] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-[#159A72]">
             <CheckCircle2 className="w-4 h-4 text-[#159A72] shrink-0" />
             <span>Your Strengths</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {strengths.length > 0 ? (
               strengths.slice(0, 3).map((item, idx) => (
                 <div key={idx} className="space-y-1">
-                  <p className="text-xs font-bold text-[#F7F6F1]">
+                  <ReportSubheading tone="dark" className="text-[14.5px]">
                     {item.title}
-                  </p>
-                  <p className="text-[11px] text-[#A8B3AC] leading-snug font-sans">
+                  </ReportSubheading>
+                  <p className="text-[13.5px] text-[#A8B3AC] leading-[1.55]">
                     {item.explanation}
                   </p>
                 </div>
               ))
             ) : (
-              <p className="text-[11px] text-[#7A857E] leading-snug font-sans">
+              <p className="text-[13.5px] text-[#7A857E] leading-[1.55]">
                 Connect your active GitHub repositories to discover your code-backed strengths.
               </p>
             )}
@@ -264,31 +265,31 @@ export function AiInterpretationSection({
 
         {/* Card 2: Skills You're Building & Career Direction */}
         <div className="p-4 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#D97745] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-[#D97745]">
             <TrendingUp className="w-4 h-4 text-[#D97745] shrink-0" />
             <span>Skills You&apos;re Building</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {emergingSkills.slice(0, 2).map((item, idx) => (
               <div key={idx} className="space-y-1">
-                <p className="text-xs font-bold text-[#F7F6F1]">
+                <ReportSubheading tone="dark" className="text-[14.5px]">
                   {item.skill}
-                </p>
-                <p className="text-[11px] text-[#A8B3AC] leading-snug font-sans">
+                </ReportSubheading>
+                <p className="text-[13.5px] text-[#A8B3AC] leading-[1.55]">
                   {item.explanation}
                 </p>
               </div>
             ))}
             {careerSignals.slice(0, 1).map((signal, idx) => (
-              <div key={`career-${idx}`} className="pt-2 border-t border-[#24352C] space-y-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#7A857E] uppercase">
-                  <Compass className="w-3 h-3 text-[#159A72]" />
-                  <span>Career Direction:</span>
+              <div key={`career-${idx}`} className="pt-2.5 border-t border-[#24352C] space-y-1">
+                <div className="flex items-center gap-1.5 text-[12px] text-[#7A857E] font-medium">
+                  <Compass className="w-3.5 h-3.5 text-[#159A72]" />
+                  <span>Career Direction</span>
                 </div>
-                <p className="text-xs font-bold text-[#F7F6F1]">
+                <ReportSubheading tone="dark" className="text-[14.5px]">
                   {signal.role}
-                </p>
-                <p className="text-[11px] text-[#A8B3AC] leading-snug font-sans">
+                </ReportSubheading>
+                <p className="text-[13.5px] text-[#A8B3AC] leading-[1.55]">
                   {signal.explanation}
                 </p>
               </div>
@@ -298,30 +299,30 @@ export function AiInterpretationSection({
 
         {/* Card 3: What You Could Improve & Next Step */}
         <div className="p-4 rounded-[8px] bg-[#151A17] border border-[#24352C] space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#A8B3AC] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-[#F7F6F1]">
             <Lightbulb className="w-4 h-4 text-[#159A72] shrink-0" />
             <span>What You Could Improve</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {developmentAreas.slice(0, 1).map((area, idx) => (
               <div key={`dev-${idx}`} className="space-y-1">
-                <p className="text-xs font-bold text-[#F7F6F1]">
+                <ReportSubheading tone="dark" className="text-[14.5px]">
                   {area.title}
-                </p>
-                <p className="text-[11px] text-[#A8B3AC] leading-snug font-sans">
+                </ReportSubheading>
+                <p className="text-[13.5px] text-[#A8B3AC] leading-[1.55]">
                   {area.explanation}
                 </p>
               </div>
             ))}
             {recommendedNextSteps.slice(0, 1).map((item, idx) => (
-              <div key={`step-${idx}`} className="pt-2 border-t border-[#24352C] space-y-1">
-                <span className="text-[10px] font-mono text-[#7A857E] uppercase block">
-                  Recommended Next Step:
+              <div key={`step-${idx}`} className="pt-2.5 border-t border-[#24352C] space-y-1">
+                <span className="text-[12px] text-[#7A857E] font-medium block">
+                  Recommended Next Step
                 </span>
-                <p className="text-xs font-bold text-[#F7F6F1]">
+                <ReportSubheading tone="dark" className="text-[14.5px]">
                   {item.title}
-                </p>
-                <p className="text-[11px] text-[#A8B3AC] leading-snug font-sans">
+                </ReportSubheading>
+                <p className="text-[13.5px] text-[#A8B3AC] leading-[1.55]">
                   {item.reason}
                 </p>
               </div>
@@ -331,18 +332,14 @@ export function AiInterpretationSection({
       </div>
 
       {/* Basis Footer */}
-      <div className="pt-3 border-t border-[#24352C] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] font-mono text-[#7A857E]">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[#A8B3AC]">
-            Based on: {evidenceBasis.repositoriesCount} projects · {evidenceBasis.commitsCount} commits · {evidenceBasis.technologiesCount} technologies · {evidenceBasis.skillsCount} skills
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 text-[10px] text-[#7A857E]">
-          <span>Based on code &amp; project files in your repositories</span>
+      <div className="pt-3 border-t border-[#24352C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <ReportMeta tone="dark" className="text-[#A8B3AC]">
+          Based on: {evidenceBasis.repositoriesCount} projects · {evidenceBasis.commitsCount} commits · {evidenceBasis.technologiesCount} technologies · {evidenceBasis.skillsCount} skills
+        </ReportMeta>
+        <div className="flex items-center gap-2">
+          <ReportMeta tone="dark">Based on code &amp; project files in your repositories</ReportMeta>
           {evidenceTraceabilityKey && (
-            <span className="text-[#159A72] bg-[#151A17] px-1.5 py-0.5 rounded border border-[#24352C]">
-              {evidenceTraceabilityKey.slice(0, 8)}
-            </span>
+            <ReportCode tone="dark">{evidenceTraceabilityKey.slice(0, 8)}</ReportCode>
           )}
         </div>
       </div>

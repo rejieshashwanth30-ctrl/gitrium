@@ -90,11 +90,11 @@ export function IntegrityScoreGauge({
             </svg>
 
             {/* Inner Score Label */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none font-mono">
-              <span className="text-3xl sm:text-4xl font-extrabold text-[#F7F6F1] tracking-tight">
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none font-sans">
+              <span className="text-3xl sm:text-4xl font-bold text-[#F7F6F1] tabular-nums">
                 {score}
               </span>
-              <span className="text-xs text-[#7A857E] font-medium">/ 100</span>
+              <span className="text-[12px] text-[#7A857E] font-medium">/ 100</span>
             </div>
           </div>
 
@@ -105,24 +105,24 @@ export function IntegrityScoreGauge({
 
         {/* Signals Breakdown Bars */}
         {showDetails && (
-          <div className="flex-1 w-full space-y-3 font-mono">
+          <div className="flex-1 w-full space-y-3 font-sans">
             <div className="flex items-center justify-between pb-2 border-b border-[#24352C]">
-              <h4 className="text-xs font-bold text-[#F7F6F1] uppercase tracking-wider">
+              <h4 className="text-[14px] font-semibold text-[#F7F6F1]">
                 Integrity Signal Dimensions
               </h4>
-              <span className="text-[11px] text-[#7A857E]">Deterministic Evidence</span>
+              <span className="text-[12px] text-[#7A857E]">Deterministic Evidence</span>
             </div>
 
-            <div className="space-y-2.5 text-xs">
+            <div className="space-y-2.5 text-[13px]">
               {dimensionData.map((dim, idx) => (
                 <div key={idx}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-[#A8B3AC] flex items-center gap-1.5 font-sans">
+                  <div className="flex justify-between text-[13px] mb-1">
+                    <span className="text-[#CBD3CE] flex items-center gap-1.5 font-sans">
                       <dim.icon className="w-3.5 h-3.5 text-[#159A72]" />
                       <span>{dim.name}</span>
                     </span>
                     <span
-                      className={`font-mono font-bold ${
+                      className={`font-sans font-semibold tabular-nums ${
                         dim.score >= 80 ? "text-[#159A72]" : dim.score >= 50 ? "text-[#D97745]" : "text-[#7A857E]"
                       }`}
                     >
@@ -145,10 +145,10 @@ export function IntegrityScoreGauge({
       </div>
 
       {/* Ethical Transparency Notice */}
-      <div className="mt-5 pt-3 border-t border-[#24352C] flex items-start gap-2.5 bg-[#151A17] rounded-[7px] p-3 text-[11px] text-[#A8B3AC]">
+      <div className="mt-5 pt-3 border-t border-[#24352C] flex items-start gap-2.5 bg-[#151A17] rounded-[7px] p-3 text-[12.5px] text-[#A8B3AC]">
         <Info className="w-4 h-4 text-[#159A72] shrink-0 mt-0.5" />
-        <p className="leading-relaxed font-sans">
-          <strong className="text-[#F7F6F1] font-mono">Evidence-Based Integrity Principle:</strong> Gitrium
+        <p className="leading-[1.55] font-sans">
+          <strong className="text-[#F7F6F1] font-semibold">Evidence-Based Integrity Principle:</strong> Gitrium
           scores represent empirical development patterns derived from commit timing, repository evolution, and
           project structure. They describe engineering patterns, not whether code was written by a human or AI.
         </p>

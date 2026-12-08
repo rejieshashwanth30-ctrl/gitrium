@@ -42,9 +42,10 @@ model UserProfile {
   careerInsights    CareerInsight[]
   aiInsights        AIInsight[]
   reports           Report[]
-  graphNodes        EvidenceGraphNode[]
-  graphEdges        EvidenceGraphEdge[]
-  syncRuns          SyncRun[]
+  graphNodes          EvidenceGraphNode[]
+  graphEdges          EvidenceGraphEdge[]
+  syncRuns            SyncRun[]
+  codeDefenseSessions CodeDefenseSession[]
 
   @@index([userId])
   @@index([username])
@@ -141,8 +142,9 @@ model Repository {
   commits         Commit[]
   pullRequests    PullRequest[]
   projectAnalysis ProjectAnalysis?
-  skillEvidences  SkillEvidence[]
-  reports         Report[]
+  skillEvidences      SkillEvidence[]
+  reports             Report[]
+  codeDefenseSessions CodeDefenseSession[]
 
   @@unique([userId, githubRepoId])
   @@index([userId])
@@ -415,5 +417,81 @@ model Report {
   createdAt    DateTime    @default(now())
 
   @@index([userId])
+}
+
+// ============================================================================
+// 11. 5-MINUTE CODE DEFENSE (EVIDENCE-BACKED REASONING VERIFICATION)
+// ============================================================================
+model CodeDefenseSession {
+  id                           String               @id @default(cuid())
+  userId                       String
+  userProfile                  UserProfile          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositoryId                 String
+  repository                   Repository           @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryName               String
+  repositoryFullName           String
+  repositoryIsPrivate          Boolean              @default(false)
+  repositoryCommitSha          String
+  analysisVersion              String
+  startedAt                    DateTime             @default(now())
+  expiresAt                    DateTime
+  completedAt                  DateTime?
+  durationSeconds              Int                  @default(300)
+  status                       String               @default("IN_PROGRESS") // "IN_PROGRESS" | "COMPLETED" | "EXPIRED" | "ABANDONED"
+  verifiedReasoning            Boolean              @default(false)
+  overallScore                 Int                  @default(0)
+  architectureScore            Int                  @default(0)
+  reasoningScore               Int                  @default(0)
+  evidenceAlignmentScore       Int                  @default(0)
+  tradeoffScore                Int                  @default(0)
+  repositoryUnderstandingScore Int                  @default(0)
+  summary                      String?
+  verifiedStrengths            String[]             @default([])
+  areasToImprove               String[]             @default([])
+  shareToken                   String               @unique @default(cuid())
+  isPubliclyShared             Boolean              @default(false)
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+
+  questions                    CodeDefenseQuestion[]
+
+  @@index([userId])
+  @@index([repositoryId])
+  @@index([status])
+  @@index([shareToken])
+}
+
+model CodeDefenseQuestion {
+  id                 String             @id @default(cuid())
+  sessionId          String
+  session            CodeDefenseSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionNumber     Int
+  category           String             // "Architecture" | "Technical Decision" | "Change / Trade-off"
+  epistemicType      String             @default("FACT") // "FACT" | "INFERENCE"
+  question           String
+  evidenceReferences Json
+  createdAt          DateTime           @default(now())
+
+  answer             CodeDefenseAnswer?
+
+  @@unique([sessionId, questionNumber])
+  @@index([sessionId])
+}
+
+model CodeDefenseAnswer {
+  id                     String              @id @default(cuid())
+  questionId             String              @unique
+  question               CodeDefenseQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer                 String
+  classification         String              // "understands_decision" | "partially_understands" | "does_not_know" | "inherited_implementation" | "conflicts_with_evidence"
+  score                  Int                 @default(0)
+  evaluation             String
+  evidenceAlignment      Int                 @default(0)
+  technicalUnderstanding Int                 @default(0)
+  reasoning              Int                 @default(0)
+  tradeoffAwareness      Int                 @default(0)
+  specificity            Int                 @default(0)
+  answeredAt             DateTime            @default(now())
+  createdAt              DateTime            @default(now())
 }
 

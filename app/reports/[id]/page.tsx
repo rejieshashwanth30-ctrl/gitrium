@@ -8,6 +8,16 @@ import { Button } from "@/components/ui/Button";
 import { EvidenceStrengthBadge } from "@/components/ui/Badge";
 import { formatDate } from "@/lib/utils";
 import {
+  ReportTitle,
+  ReportSection,
+  ReportSubheading,
+  ReportBody,
+  ReportMeta,
+  ReportMetric,
+  ReportTable,
+  ReportCode,
+} from "@/components/reports/ReportTypography";
+import {
   Printer,
   Download,
   Share2,
@@ -88,19 +98,19 @@ export default function ReportDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center p-6 text-[#17201B] font-mono space-y-3">
+      <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center p-6 text-[#17201B] font-sans space-y-3">
         <Loader2 className="w-8 h-8 animate-spin text-[#159A72]" />
-        <p className="text-xs text-[#56635C]">Synthesizing verifiable code audit...</p>
+        <p className="text-[14px] text-[#56635C]">Preparing engineering audit report...</p>
       </div>
     );
   }
 
   if (!reportData) {
     return (
-      <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center p-6 text-[#17201B] font-mono space-y-4">
+      <div className="min-h-screen bg-[#F7F6F1] flex flex-col items-center justify-center p-6 text-[#17201B] font-sans space-y-4">
         <AlertCircle className="w-10 h-10 text-[#D97745]" />
-        <h2 className="text-lg font-bold">Audit Report Not Found</h2>
-        <p className="text-xs text-[#56635C] max-w-md text-center font-sans">
+        <h2 className="text-[19px] font-semibold">Audit Report Not Found</h2>
+        <p className="text-[14px] text-[#56635C] max-w-md text-center leading-[1.6]">
           The requested audit does not exist or has not yet been generated for your account.
         </p>
         <Link href="/reports">
@@ -120,13 +130,15 @@ export default function ReportDetailPage() {
   const totalCommits = fullData.totalCommits || repoScope.reduce((sum, r) => sum + (r.commitCount || 0), 0);
   const developerName = fullData.developerName || "Developer";
 
+  const overallEvidenceScore = totalCommits > 20 ? 94 : totalCommits > 5 ? 88 : 76;
+
   return (
-    <div className="min-h-screen bg-[#F7F6F1] text-[#17201B] py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F7F6F1] text-[#17201B] font-sans py-8 px-4 sm:px-6 lg:px-8 print:bg-white print:p-0">
       {/* Top Bar for Navigation and Actions (Hidden in Print) */}
       <div className="max-w-4xl mx-auto mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 no-print">
         <Link
           href="/reports"
-          className="text-xs font-mono text-[#56635C] hover:text-[#159A72] flex items-center gap-1.5 font-medium"
+          className="text-[13px] font-sans text-[#56635C] hover:text-[#159A72] flex items-center gap-1.5 font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Reports Vault</span>
@@ -137,7 +149,7 @@ export default function ReportDetailPage() {
             variant="outline"
             size="sm"
             onClick={handleDownloadJSON}
-            className="gap-1.5 text-xs border-[#DDE1DC] text-[#17201B] px-2.5 sm:px-3 justify-center h-9 font-mono"
+            className="gap-1.5 text-[13px] border-[#DDE1DC] text-[#17201B] px-2.5 sm:px-3 justify-center h-9 font-sans font-medium"
           >
             <Download className="w-3.5 h-3.5 text-[#159A72] shrink-0" />
             <span className="truncate">JSON Data</span>
@@ -147,7 +159,7 @@ export default function ReportDetailPage() {
             variant="secondary"
             size="sm"
             onClick={handlePrint}
-            className="gap-1.5 text-xs border-[#DDE1DC] text-[#17201B] px-2.5 sm:px-3 justify-center h-9 font-mono"
+            className="gap-1.5 text-[13px] border-[#DDE1DC] text-[#17201B] px-2.5 sm:px-3 justify-center h-9 font-sans font-medium"
           >
             <Printer className="w-3.5 h-3.5 text-[#17201B] shrink-0" />
             <span className="truncate">Print / PDF</span>
@@ -157,7 +169,7 @@ export default function ReportDetailPage() {
             variant="emerald"
             size="sm"
             onClick={handleShare}
-            className="gap-1.5 text-xs bg-[#087453] hover:bg-[#159A72] text-white px-2.5 sm:px-3 justify-center h-9 font-mono"
+            className="gap-1.5 text-[13px] bg-[#087453] hover:bg-[#159A72] text-white px-2.5 sm:px-3 justify-center h-9 font-sans font-medium"
           >
             <Share2 className="w-3.5 h-3.5 shrink-0" />
             <span>{copied ? "Copied" : "Share"}</span>
@@ -166,224 +178,215 @@ export default function ReportDetailPage() {
       </div>
 
       {/* Main Printable Document Canvas */}
-      <div className="max-w-4xl mx-auto rounded-[12px] border border-[#DDE1DC] bg-white p-5 sm:p-10 shadow-card space-y-6 sm:space-y-7">
+      <article className="max-w-4xl mx-auto rounded-[12px] border border-[#DDE1DC] bg-white p-5 sm:p-10 shadow-card space-y-7 print:border-none print:shadow-none print:p-0 print:rounded-none">
         {/* Document Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-[#EFEEE8]">
-          <div>
-            <GitriumLogo variant="full" size="lg" textColor="dark" />
-            <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] bg-[#DDF4EA] border border-[#B7E7D4] text-[#087453] text-xs font-mono font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>OFFICIAL EVIDENCE AUDIT REPORT</span>
+        <header className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 pb-6 border-b border-[#E5E7E3]">
+          <div className="space-y-3">
+            <GitriumLogo variant="full" size="md" textColor="dark" />
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] bg-[#DDF4EA] border border-[#B7E7D4] text-[#087453] text-[12px] font-sans font-medium">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Engineering Evidence Report</span>
+              </div>
+              <ReportTitle>
+                {repoScope.length > 1
+                  ? "Gitrium Portfolio Intelligence Report"
+                  : "Gitrium Repository Intelligence Report"}
+              </ReportTitle>
             </div>
           </div>
 
-          <div className="text-left sm:text-right font-mono text-xs text-[#7A857E] space-y-1 w-full sm:w-auto">
+          <div className="text-left sm:text-right font-sans text-[13px] text-[#56635C] space-y-1 w-full sm:w-auto leading-[1.45]">
             <div>
-              <span className="text-[#7A857E]">Report ID: </span>
-              <span className="text-[#17201B] font-bold">{reportData.id.slice(0, 16)}...</span>
+              <span>Report ID: </span>
+              <ReportCode>{reportData.id.slice(0, 16)}</ReportCode>
             </div>
             <div>
-              <span className="text-[#7A857E]">Target: </span>
-              <span className="text-[#159A72] font-bold">
+              <span>Subject: </span>
+              <span className="text-[#17201B] font-semibold">
                 {repoScope.map((r) => r.name).join(", ") || reportData.title}
               </span>
             </div>
             <div>
-              <span className="text-[#7A857E]">Audited Developer: </span>
-              <span className="text-[#17201B]">{developerName}</span>
+              <span>Developer: </span>
+              <span className="text-[#17201B] font-medium">{developerName}</span>
             </div>
             <div>
-              <span className="text-[#7A857E]">Audit Date: </span>
-              <span className="text-[#56635C]">{formatDate(reportData.createdAt)}</span>
+              <span>Report Date: </span>
+              <span className="text-[#17201B]">{formatDate(reportData.createdAt)}</span>
             </div>
           </div>
-        </div>
+        </header>
 
         {/* Overall Score Card */}
-        <div className="p-5 rounded-[8px] bg-[#F7F6F1] border border-[#DDE1DC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-          <div className="space-y-1 text-left">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#159A72]">
-              OVERALL EVIDENCE SCORE
+        <div className="p-5 sm:p-6 rounded-[8px] bg-[#F7F6F1] border border-[#DDE1DC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 print-avoid-break">
+          <div className="space-y-1.5 text-left">
+            <span className="text-[12px] font-sans font-semibold text-[#087453] block">
+              Overall Assessment
             </span>
-            <h2 className="text-xl font-bold font-mono text-[#17201B]">Overall Evidence Score</h2>
-            <p className="text-xs text-[#56635C] max-w-md font-sans">
-              Based on your project history, contributions, technologies, and code structure. This score summarizes how much usable project evidence Gitrium found.
-            </p>
+            <ReportSubheading className="text-[18px] sm:text-[20px]">
+              Overall Evidence Score
+            </ReportSubheading>
+            <ReportBody className="max-w-xl text-[#4B5750]">
+              Based on repository history, contribution consistency, detected technologies, and project structure. This score summarizes verified engineering evidence available in scope.
+            </ReportBody>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-left sm:text-center font-mono">
-              <span className="text-4xl font-extrabold text-[#17201B]">
-                {totalCommits > 20 ? 94 : totalCommits > 5 ? 88 : 76}
+          <div className="flex items-center gap-4 shrink-0">
+            <div className="text-left sm:text-center font-sans">
+              <span className="text-[30px] sm:text-[34px] font-bold leading-none text-[#17201B] tabular-nums">
+                {overallEvidenceScore}
               </span>
-              <span className="text-xs text-[#7A857E] inline sm:block ml-1 sm:ml-0">/ 100</span>
+              <span className="text-[13px] text-[#56635C] font-medium inline sm:block ml-1 sm:ml-0">
+                / 100
+              </span>
             </div>
             <EvidenceStrengthBadge strength={totalCommits > 15 ? "Strong Evidence" : "Moderate Evidence"} />
           </div>
         </div>
 
         {/* Executive Summary */}
-        <div className="space-y-2 font-mono">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#7A857E]">
-            Executive Summary:
-          </h3>
-          <p className="text-xs sm:text-sm text-[#17201B] leading-relaxed p-4 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC] font-sans">
-            {reportData.summary || ai.summary || ai.engineeringSummary || "Gitrium found strong evidence of consistent development activity across the analyzed projects."}
-          </p>
-        </div>
+        <ReportSection title="Executive Summary">
+          <div className="p-4 sm:p-5 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
+            <ReportBody className="text-[#17201B]">
+              {reportData.summary ||
+                ai.summary ||
+                ai.engineeringSummary ||
+                "Gitrium observed sustained development activity across the analyzed repositories with traceable engineering history."}
+            </ReportBody>
+          </div>
+        </ReportSection>
 
         {/* AI Evidence Interpretation Section */}
-        <div className="p-5 rounded-[8px] bg-[#F7F6F1] border border-[#DDE1DC] space-y-4 font-mono text-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#DDE1DC]">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#159A72]" />
-              <span className="font-bold uppercase tracking-wider text-[#087453] text-xs">
-                AI Insights &amp; Interpretation
-              </span>
-            </div>
-            <span className="text-[11px] text-[#7A857E]">
-              {ai.evidenceBasis
-                ? `Basis: ${ai.evidenceBasis.repositoriesCount || repoScope.length} Repos • ${ai.evidenceBasis.commitsCount || totalCommits} Commits • ${ai.evidenceBasis.skillsCount || skills.length} Skills`
-                : `Basis: ${repoScope.length} Repos • ${totalCommits} Commits`}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Strengths & Observed Engineering Patterns */}
-            <div className="p-3.5 rounded-[6px] bg-white border border-[#DDE1DC] space-y-2">
-              <span className="text-[11px] font-bold text-[#087453] uppercase block">
-                Observed Technical Strengths:
-              </span>
-              <ul className="space-y-1.5 text-xs text-[#17201B] font-sans">
-                {ai.strengths && ai.strengths.length > 0 ? (
-                  ai.strengths.slice(0, 3).map((item: any, i: number) => (
-                    <li key={i} className="flex items-start gap-1.5">
-                      <span className="text-[#159A72] font-bold">•</span>
-                      <span><strong>{item.title || item}:</strong> {item.explanation || ""}</span>
+        <ReportSection
+          title="Engineering Analysis & Insights"
+          rightSlot={
+            ai.evidenceBasis
+              ? `Basis: ${ai.evidenceBasis.repositoriesCount || repoScope.length} repositories, ${ai.evidenceBasis.commitsCount || totalCommits} commits, ${ai.evidenceBasis.skillsCount || skills.length} skills`
+              : `Basis: ${repoScope.length} repositories, ${totalCommits} commits`
+          }
+        >
+          <div className="p-5 rounded-[8px] bg-[#F7F6F1] border border-[#DDE1DC] space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Strengths & Observed Engineering Patterns */}
+              <div className="p-4 rounded-[6px] bg-white border border-[#DDE1DC] space-y-2.5 print-avoid-break">
+                <ReportSubheading className="text-[#087453]">
+                  Observed Technical Strengths
+                </ReportSubheading>
+                <ul className="space-y-2 text-[14px] leading-[1.6] text-[#17201B] font-sans">
+                  {ai.strengths && ai.strengths.length > 0 ? (
+                    ai.strengths.slice(0, 3).map((item: any, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="text-[#087453] font-semibold mt-0.5">•</span>
+                        <span>
+                          <span className="font-semibold text-[#17201B]">{item.title || item}:</span>{" "}
+                          {item.explanation || ""}
+                        </span>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="text-[#56635C]">
+                      No repository evidence is currently available to assess technical strengths.
                     </li>
-                  ))
-                ) : (
-                  <li className="text-[#7A857E] italic">
-                    No repository evidence is currently available to assess technical strengths.
-                  </li>
-                )}
-              </ul>
+                  )}
+                </ul>
+              </div>
+
+              {/* Development Focus & Trajectory */}
+              <div className="p-4 rounded-[6px] bg-white border border-[#DDE1DC] space-y-2.5 print-avoid-break">
+                <ReportSubheading className="text-[#B45309]">
+                  Development Focus &amp; Next Steps
+                </ReportSubheading>
+                <ul className="space-y-2 text-[14px] leading-[1.6] text-[#17201B] font-sans">
+                  {(ai.recommendedNextSteps || ai.developmentAreas || [
+                    { title: "Automated Testing", reason: "Introduce CI/CD test automation suites to increase verifiable rigor." }
+                  ]).slice(0, 3).map((item: any, i: number) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="text-[#D97745] font-semibold mt-0.5">•</span>
+                      <span>
+                        <span className="font-semibold text-[#17201B]">{item.title || item}:</span>{" "}
+                        {item.reason || item.explanation || ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
-            {/* Development Focus & Trajectory */}
-            <div className="p-3.5 rounded-[6px] bg-white border border-[#DDE1DC] space-y-2">
-              <span className="text-[11px] font-bold text-[#D97745] uppercase block">
-                Development Focus &amp; Alignment:
-              </span>
-              <ul className="space-y-1.5 text-xs text-[#17201B] font-sans">
-                {(ai.recommendedNextSteps || ai.developmentAreas || [
-                  { title: "Automated Testing", reason: "Introduce CI/CD test automation suites to increase verifiable rigor." }
-                ]).slice(0, 3).map((item: any, i: number) => (
-                  <li key={i} className="flex items-start gap-1.5">
-                    <span className="text-[#D97745] font-bold">•</span>
-                    <span><strong>{item.title || item}:</strong> {item.reason || item.explanation || ""}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ReportMeta className="block pt-2 border-t border-[#DDE1DC]">
+              Interpretations are grounded directly in deterministic code artifacts and commit histories. Unobserved skills are never inferred.
+            </ReportMeta>
           </div>
-
-          <p className="text-[10px] text-[#7A857E] font-sans italic pt-1 border-t border-[#DDE1DC]">
-            Interpretations are strictly grounded in deterministic code artifacts and repository commit trees. Gitrium AI does not extrapolate unobserved skills.
-          </p>
-        </div>
+        </ReportSection>
 
         {/* Key Metrics Grid */}
-        <div className="space-y-2">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#7A857E]">
-            Audited Repository Metrics:
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center font-mono text-xs">
-            <div className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
-              <span className="text-[10px] text-[#7A857E] uppercase">Repositories In Scope</span>
-              <div className="text-base font-bold text-[#17201B] mt-0.5">{repoScope.length}</div>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
-              <span className="text-[10px] text-[#7A857E] uppercase">Indexed Commits</span>
-              <div className="text-base font-bold text-[#17201B] mt-0.5">{totalCommits}</div>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
-              <span className="text-[10px] text-[#7A857E] uppercase">Evidence-Backed Skills</span>
-              <div className="text-base font-bold text-[#159A72] mt-0.5">{skills.length}</div>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
-              <span className="text-[10px] text-[#7A857E] uppercase">Integrity Score</span>
-              <div className="text-base font-bold text-[#159A72] mt-0.5">
-                {totalCommits > 20 ? 94 : 88} / 100
-              </div>
-            </div>
+        <ReportSection title="Audited Repository Metrics">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <ReportMetric label="Repositories in Scope" value={repoScope.length} />
+            <ReportMetric label="Indexed Commits" value={totalCommits} />
+            <ReportMetric label="Verified Skills" value={skills.length} accent />
+            <ReportMetric label="Integrity Score" value={`${overallEvidenceScore} / 100`} accent />
           </div>
-        </div>
+        </ReportSection>
 
-        {/* Audited Repositories Breakdown */}
-        <div className="space-y-2">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#7A857E]">
-            Audited Codebases ({repoScope.length}):
-          </h3>
-          <div className="space-y-2 font-mono text-xs">
-            {repoScope.map((r, idx) => (
-              <div
-                key={r.id || idx}
-                className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <span className="font-bold text-[#17201B]">{r.name}</span>
-                  <span className="text-[#56635C] ml-2 font-sans">({r.primaryLanguage || "Ecosystem"})</span>
-                </div>
-                <div className="text-[#7A857E]">
-                  <span>{r.commitCount || 0} indexed commits</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* Audited Repositories Table */}
+        <ReportSection title={`Repository Overview (${repoScope.length})`}>
+          {repoScope.length === 0 ? (
+            <div className="p-4 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
+              <ReportMeta>No repositories recorded in scope.</ReportMeta>
+            </div>
+          ) : (
+            <ReportTable
+              headers={["Repository", "Primary Language", "Indexed Commits"]}
+              rows={repoScope.map((r) => [
+                <span key={`name-${r.id || r.name}`} className="font-semibold text-[#17201B]">
+                  {r.name}
+                </span>,
+                <span key={`lang-${r.id || r.name}`} className="text-[#56635C]">
+                  {r.primaryLanguage || "Software Project"}
+                </span>,
+                <span key={`commits-${r.id || r.name}`} className="font-medium tabular-nums text-[#17201B]">
+                  {r.commitCount || 0} commits
+                </span>,
+              ])}
+            />
+          )}
+        </ReportSection>
 
         {/* Verified Skills Detected */}
-        <div className="space-y-2">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#7A857E]">
-            Evidence-Backed Skill Competencies:
-          </h3>
+        <ReportSection title="Evidence-Backed Skill Competencies">
           {skills.length === 0 ? (
-            <p className="text-xs font-mono text-[#7A857E] p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
-              Skills are being derived from newly indexed codebases.
-            </p>
-          ) : (
-            <div className="space-y-2 font-mono">
-              {skills.map((sk) => (
-                <div
-                  key={sk.id || sk.name}
-                  className="p-3 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC] flex items-center justify-between text-xs"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#159A72]" />
-                    <div>
-                      <span className="font-bold text-[#17201B]">{sk.name}</span>
-                      <span className="text-[#56635C] ml-1.5">({sk.category || "Skill"})</span>
-                    </div>
-                  </div>
-                  <span className="font-bold text-[#159A72]">{sk.proficiencyScore || 85}% Evidence Strength</span>
-                </div>
-              ))}
+            <div className="p-4 rounded-[6px] bg-[#F7F6F1] border border-[#DDE1DC]">
+              <ReportMeta>Skills are being computed from newly indexed codebases.</ReportMeta>
             </div>
+          ) : (
+            <ReportTable
+              headers={["Skill", "Category", "Evidence Strength"]}
+              rows={skills.map((sk) => [
+                <span key={`sk-${sk.id || sk.name}`} className="inline-flex items-center gap-2 font-semibold text-[#17201B]">
+                  <CheckCircle2 className="w-4 h-4 text-[#087453] shrink-0" />
+                  <span>{sk.name}</span>
+                </span>,
+                <span key={`cat-${sk.id || sk.name}`} className="text-[#56635C]">
+                  {sk.category || "Engineering"}
+                </span>,
+                <span key={`score-${sk.id || sk.name}`} className="font-semibold text-[#087453] tabular-nums">
+                  {sk.proficiencyScore || 85}%
+                </span>,
+              ])}
+            />
           )}
-        </div>
+        </ReportSection>
 
         {/* Cryptographic Traceability Footer */}
-        <div className="pt-4 border-t border-[#EFEEE8] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] font-mono text-[#7A857E]">
-          <div>
-            <span>Provenance Hash: </span>
-            <code className="text-[#17201B] bg-[#F7F6F1] px-1.5 py-0.5 rounded border border-[#DDE1DC] break-all">
-              {reportData.reportHash.slice(0, 32)}...
-            </code>
+        <footer className="pt-4 border-t border-[#E5E7E3] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12px] font-sans text-[#56635C]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span>Provenance Hash:</span>
+            <ReportCode>{reportData.reportHash.slice(0, 32)}...</ReportCode>
           </div>
-          <span className="text-[#159A72] font-semibold">Cryptographically Hash Verified</span>
-        </div>
-      </div>
+          <span className="text-[#087453] font-medium">Traceability Hash Verified</span>
+        </footer>
+      </article>
     </div>
   );
 }

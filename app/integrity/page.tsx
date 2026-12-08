@@ -145,24 +145,24 @@ export default function IntegrityPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8 pb-10">
+      <div className="space-y-8 pb-10 font-sans">
         {/* ================================================================= */}
         {/* 1. TOP SECTION — SIMPLE EXPLANATION                              */}
         {/* ================================================================= */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#24352C]">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-[11px] font-mono font-semibold mb-2 uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[#159A72] text-[12px] font-sans font-medium mb-2">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>EVIDENCE-BASED AUDIT</span>
+                <span>Evidence-Based Audit</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-mono text-[#F7F6F1] tracking-tight uppercase">
+              <h1 className="text-[23px] sm:text-[28px] font-bold font-sans text-[#F7F6F1] leading-[1.2] tracking-normal">
                 Code Integrity &amp; Consistency
               </h1>
-              <p className="mt-1 text-sm sm:text-base font-semibold text-[#F7F6F1]">
+              <p className="mt-1.5 text-[15px] sm:text-[16px] font-semibold text-[#F7F6F1]">
                 Understand the consistency and structure of your development work.
               </p>
-              <p className="mt-1 text-xs sm:text-sm text-[#A8B3AC] max-w-3xl font-sans leading-relaxed">
+              <p className="mt-1 text-[14px] text-[#A8B3AC] max-w-3xl font-sans leading-[1.6]">
                 Gitrium examines repository history, commit patterns, project evolution, testing evidence,
                 documentation and other available engineering signals to build an evidence-based integrity profile.
               </p>
@@ -172,8 +172,8 @@ export default function IntegrityPage() {
           {/* Mandatory Informational Note */}
           <div className="p-3.5 sm:p-4 rounded-[9px] border border-[#27382F] bg-[#18201C] flex items-start gap-3">
             <Info className="w-4 h-4 text-[#159A72] mt-0.5 shrink-0" />
-            <div className="space-y-0.5 text-xs text-[#A8B3AC] font-sans leading-relaxed">
-              <span className="font-bold text-[#F7F6F1] uppercase font-mono tracking-wider mr-1.5">
+            <div className="space-y-0.5 text-[13px] text-[#A8B3AC] font-sans leading-[1.55]">
+              <span className="font-semibold text-[#F7F6F1] mr-1.5">
                 Important:
               </span>
               <span>
@@ -186,7 +186,7 @@ export default function IntegrityPage() {
 
         {/* Loading Skeleton */}
         {isLoading && (
-          <div className="p-12 rounded-[11px] border border-[#27382F] bg-[#18201C] text-center font-mono text-xs text-[#7A857E] flex flex-col items-center justify-center gap-3">
+          <div className="p-12 rounded-[11px] border border-[#27382F] bg-[#18201C] text-center font-sans text-[13px] text-[#7A857E] flex flex-col items-center justify-center gap-3">
             <Loader2 className="w-6 h-6 animate-spin text-[#159A72]" />
             <span>Evaluating deterministic integrity signals across connected repositories...</span>
           </div>
@@ -235,11 +235,11 @@ export default function IntegrityPage() {
                     </svg>
 
                     {/* Inner Score Label */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none font-mono">
-                      <span className="text-4xl sm:text-5xl font-extrabold text-[#F7F6F1] tracking-tight">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none font-sans">
+                      <span className="text-4xl font-bold text-[#F7F6F1] tabular-nums">
                         {overallScore}
                       </span>
-                      <span className="text-xs text-[#7A857E] font-medium">/ 100</span>
+                      <span className="text-[12px] text-[#7A857E] font-medium">/ 100</span>
                     </div>
                   </div>
 
@@ -252,18 +252,18 @@ export default function IntegrityPage() {
                 {/* Score Meaning & Context */}
                 <div className="flex-1 w-full space-y-3 font-sans text-center md:text-left">
                   <div>
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#159A72] block">
-                      VERIFIABLE BENCHMARK
+                    <span className="text-[12px] font-sans font-semibold text-[#159A72] block">
+                      Verifiable Benchmark
                     </span>
-                    <h2 className="text-xl sm:text-2xl font-bold font-mono text-[#F7F6F1] mt-0.5">
+                    <h2 className="text-[18px] sm:text-[21px] font-semibold font-sans text-[#F7F6F1] mt-0.5">
                       Integrity Evidence Score
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#A8B3AC] mt-1 leading-relaxed">
+                    <p className="text-[14px] text-[#A8B3AC] mt-1 leading-[1.6]">
                       Based on the available signals from your connected repositories.
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] flex items-start gap-2.5 text-xs text-[#A8B3AC]">
+                  <div className="p-3.5 rounded-[8px] bg-[#151A17] border border-[#24352C] flex items-start gap-2.5 text-[13.5px] text-[#A8B3AC]">
                     <div className="w-2 h-2 rounded-full bg-[#159A72] mt-1.5 shrink-0" />
                     <div>
                       <span className="font-semibold text-[#F7F6F1]">{evidenceStrength}: </span>
@@ -271,7 +271,7 @@ export default function IntegrityPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-mono text-[#7A857E]">
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[12.5px] font-sans text-[#7A857E]">
                     <span className="flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#159A72]" />
                       <span>{verifiedSignalsCount} of 5 signals optimal</span>
@@ -288,58 +288,58 @@ export default function IntegrityPage() {
             {/* ============================================================= */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-[#F7F6F1] uppercase font-mono tracking-wider flex items-center gap-2">
+                <h3 className="text-[17px] sm:text-[19px] font-semibold text-[#F7F6F1] font-sans flex items-center gap-2">
                   <FolderGit2 className="w-4 h-4 text-[#159A72]" />
-                  <span>WHAT GITRIUM FOUND</span>
+                  <span>What Gitrium Found</span>
                 </h3>
-                <span className="text-[11px] font-mono text-[#7A857E]">Audited Repository Telemetry</span>
+                <span className="text-[12px] font-sans text-[#7A857E]">Audited Repository Telemetry</span>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 font-mono">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 font-sans">
                 <div className="p-4 rounded-[8px] bg-[#18201C] border border-[#27382F] shadow-xs">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#F7F6F1] block">
+                  <span className="text-[24px] sm:text-[28px] font-bold text-[#F7F6F1] tabular-nums block">
                     {repoCount}
                   </span>
-                  <span className="text-xs font-bold text-[#159A72] uppercase mt-1 block">
+                  <span className="text-[13px] font-semibold text-[#159A72] mt-1 block">
                     Repositories
                   </span>
-                  <p className="text-[11px] text-[#7A857E] font-sans mt-0.5">
+                  <p className="text-[12px] text-[#A8B3AC] mt-0.5">
                     Connected and audited codebases
                   </p>
                 </div>
 
                 <div className="p-4 rounded-[8px] bg-[#18201C] border border-[#27382F] shadow-xs">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#F7F6F1] block">
+                  <span className="text-[24px] sm:text-[28px] font-bold text-[#F7F6F1] tabular-nums block">
                     {commitCount}
                   </span>
-                  <span className="text-xs font-bold text-[#159A72] uppercase mt-1 block">
+                  <span className="text-[13px] font-semibold text-[#159A72] mt-1 block">
                     Commits
                   </span>
-                  <p className="text-[11px] text-[#7A857E] font-sans mt-0.5">
+                  <p className="text-[12px] text-[#A8B3AC] mt-0.5">
                     Recorded across branch histories
                   </p>
                 </div>
 
                 <div className="p-4 rounded-[8px] bg-[#18201C] border border-[#27382F] shadow-xs">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#F7F6F1] block">
+                  <span className="text-[24px] sm:text-[28px] font-bold text-[#F7F6F1] tabular-nums block">
                     {verifiedSignalsCount}
                   </span>
-                  <span className="text-xs font-bold text-[#159A72] uppercase mt-1 block">
+                  <span className="text-[13px] font-semibold text-[#159A72] mt-1 block">
                     Verified Signals
                   </span>
-                  <p className="text-[11px] text-[#7A857E] font-sans mt-0.5">
+                  <p className="text-[12px] text-[#A8B3AC] mt-0.5">
                     Empirical engineering indicators
                   </p>
                 </div>
 
                 <div className="p-4 rounded-[8px] bg-[#18201C] border border-[#27382F] shadow-xs">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#F7F6F1] block">
+                  <span className="text-[24px] sm:text-[28px] font-bold text-[#F7F6F1] tabular-nums block">
                     {activeProjectsCount}
                   </span>
-                  <span className="text-xs font-bold text-[#159A72] uppercase mt-1 block">
+                  <span className="text-[13px] font-semibold text-[#159A72] mt-1 block">
                     Active Projects
                   </span>
-                  <p className="text-[11px] text-[#7A857E] font-sans mt-0.5">
+                  <p className="text-[12px] text-[#A8B3AC] mt-0.5">
                     Projects with verified activity
                   </p>
                 </div>
@@ -352,21 +352,21 @@ export default function IntegrityPage() {
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <div>
-                  <h3 className="text-sm font-bold text-[#F7F6F1] uppercase font-mono tracking-wider">
+                  <h3 className="text-[17px] sm:text-[19px] font-semibold text-[#F7F6F1] font-sans">
                     Five Integrity Dimensions
                   </h3>
-                  <p className="text-xs text-[#7A857E] font-sans mt-0.5">
+                  <p className="text-[13px] text-[#A8B3AC] font-sans mt-0.5">
                     Empirical evaluations across the 5 core engineering evidence categories
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-[#7A857E] self-start sm:self-auto">
+                <span className="text-[12px] font-sans text-[#7A857E] self-start sm:self-auto">
                   5/5 Dimensions Computed
                 </span>
               </div>
 
               {signals.length === 0 ? (
-                <div className="p-8 rounded-[11px] border border-[#27382F] bg-[#18201C] text-center font-mono text-xs text-[#7A857E] space-y-2">
-                  <p className="text-[#F7F6F1] font-bold">No Code Integrity Evidence Available Yet</p>
+                <div className="p-8 rounded-[11px] border border-[#27382F] bg-[#18201C] text-center font-sans text-[14px] text-[#A8B3AC] space-y-2">
+                  <p className="text-[#F7F6F1] font-semibold">No Code Integrity Evidence Available Yet</p>
                   <p>Synchronize your GitHub repositories to compute verifiable provenance signals.</p>
                 </div>
               ) : (
@@ -388,14 +388,14 @@ export default function IntegrityPage() {
                               <div className="w-8 h-8 rounded-[7px] bg-[#151A17] border border-[#27382F] flex items-center justify-center shrink-0">
                                 <IconComponent className="w-4 h-4 text-[#159A72]" />
                               </div>
-                              <h4 className="text-sm font-bold text-[#F7F6F1] font-mono truncate">
+                              <h4 className="text-[15px] sm:text-[16px] font-semibold text-[#F7F6F1] font-sans truncate">
                                 {sig.name || sig.category}
                               </h4>
                             </div>
 
-                            <div className="text-right shrink-0 font-mono">
+                            <div className="text-right shrink-0 font-sans tabular-nums">
                               <span
-                                className={`text-base font-bold ${
+                                className={`text-[16px] font-bold ${
                                   isStrong
                                     ? "text-[#159A72]"
                                     : isModerate
@@ -405,14 +405,14 @@ export default function IntegrityPage() {
                               >
                                 {sig.score}
                               </span>
-                              <span className="text-[11px] text-[#7A857E]"> / 100</span>
+                              <span className="text-[12px] text-[#7A857E]"> / 100</span>
                             </div>
                           </div>
 
                           {/* Evidence Level Badge */}
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <EvidenceStrengthBadge strength={sig.label} />
-                            <span className="text-[10px] font-mono text-[#7A857E]">
+                            <span className="text-[12px] font-sans text-[#7A857E]">
                               {sig.confidenceInterval || "Verified"}
                             </span>
                           </div>
@@ -428,14 +428,14 @@ export default function IntegrityPage() {
                           </div>
 
                           {/* Simple Explanation */}
-                          <p className="text-xs text-[#A8B3AC] leading-relaxed font-sans">
+                          <p className="text-[14px] text-[#A8B3AC] leading-[1.55] font-sans">
                             {sig.description}
                           </p>
                         </div>
 
                         {/* Metric Chip */}
                         {sig.metricLabel && sig.metricValue && (
-                          <div className="mt-4 pt-3 border-t border-[#24352C] flex items-center justify-between text-[11px] font-mono">
+                          <div className="mt-4 pt-3 border-t border-[#24352C] flex items-center justify-between text-[12px] font-sans">
                             <span className="text-[#7A857E]">{sig.metricLabel}:</span>
                             <span className="text-[#F7F6F1] font-semibold">{sig.metricValue}</span>
                           </div>
@@ -451,41 +451,41 @@ export default function IntegrityPage() {
             {/* 5. AI INSIGHTS SECTION (Human-Friendly & Grounded)             */}
             {/* ============================================================= */}
             {aiInsights && (
-              <div className="p-5 sm:p-6 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle space-y-4">
+              <div className="p-5 sm:p-6 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle space-y-4 font-sans">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
-                  <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#159A72] uppercase tracking-wider">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold text-[#159A72]">
                     <Sparkles className="w-3.5 h-3.5 text-[#159A72] shrink-0" />
-                    <span>AI INSIGHT</span>
+                    <span>Engineering Insight</span>
                   </div>
-                  <span className="text-[10px] font-mono text-[#7A857E]">
+                  <span className="text-[12px] text-[#7A857E]">
                     Based on {aiInsights.evidenceBasis.repositoriesCount || repoCount} projects ·{" "}
                     {aiInsights.evidenceBasis.commitsCount || commitCount} commits
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-[#F7F6F1] font-mono">
+                  <h3 className="text-[17px] sm:text-[18px] font-semibold text-[#F7F6F1]">
                     Consistent Development Activity
                   </h3>
                 </div>
 
                 {/* What Gitrium Found & Why This Matters */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[14px]">
                   <div className="p-3.5 rounded-[7px] bg-[#151A17] border border-[#24352C] space-y-1">
-                    <span className="text-[#159A72] font-bold block uppercase tracking-wider text-[11px]">
-                      What Gitrium found:
+                    <span className="text-[#159A72] font-semibold block text-[13px]">
+                      What Gitrium found
                     </span>
-                    <span className="text-[#A8B3AC] font-sans text-xs leading-relaxed block">
+                    <span className="text-[#A8B3AC] leading-[1.55] block">
                       Your commit activity is distributed across multiple projects and time periods without
                       unusual activity spikes.
                     </span>
                   </div>
 
                   <div className="p-3.5 rounded-[7px] bg-[#151A17] border border-[#24352C] space-y-1">
-                    <span className="text-[#159A72] font-bold block uppercase tracking-wider text-[11px]">
-                      Why this matters:
+                    <span className="text-[#159A72] font-semibold block text-[13px]">
+                      Why this matters
                     </span>
-                    <span className="text-[#A8B3AC] font-sans text-xs leading-relaxed block">
+                    <span className="text-[#A8B3AC] leading-[1.55] block">
                       This indicates sustained development activity across your connected repositories with
                       traceable chronological history.
                     </span>
@@ -493,42 +493,42 @@ export default function IntegrityPage() {
                 </div>
 
                 {/* Expandable Evidence Details */}
-                <details className="group pt-2 border-t border-[#24352C] text-xs font-mono">
-                  <summary className="cursor-pointer text-[#159A72] hover:text-[#34D399] text-xs font-medium py-1 select-none flex items-center justify-between transition-colors">
+                <details className="group pt-2 border-t border-[#24352C] text-[13px]">
+                  <summary className="cursor-pointer text-[#159A72] hover:text-[#34D399] font-medium py-1 select-none flex items-center justify-between transition-colors">
                     <span>Why this insight? View evidence details</span>
                     <span className="text-[#7A857E] group-open:rotate-180 transition-transform">▾</span>
                   </summary>
 
-                  <div className="pt-3 pb-1 space-y-2.5 text-xs text-[#A8B3AC] font-sans leading-relaxed">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="pt-3 pb-1 space-y-2.5 text-[13px] text-[#A8B3AC] leading-[1.55]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px]">
                       <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C]">
-                        <span className="text-[#7A857E] block text-[10px] uppercase">Evidence Base:</span>
+                        <span className="text-[#7A857E] block text-[12px]">Evidence Base</span>
                         <span className="text-[#F7F6F1] font-semibold mt-0.5 block">
                           {repoCount} Repos · {commitCount} Commits
                         </span>
                       </div>
                       <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C]">
-                        <span className="text-[#7A857E] block text-[10px] uppercase">Supporting Signal:</span>
+                        <span className="text-[#7A857E] block text-[12px]">Supporting Signal</span>
                         <span className="text-[#159A72] font-semibold mt-0.5 block">
                           Multi-Month Continuity
                         </span>
                       </div>
                       <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C]">
-                        <span className="text-[#7A857E] block text-[10px] uppercase">Evidence Strength:</span>
+                        <span className="text-[#7A857E] block text-[12px]">Evidence Strength</span>
                         <span className="text-[#F7F6F1] font-semibold mt-0.5 block">
                           {evidenceStrength}
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C] text-[#7A857E] font-mono text-[10px] flex items-center justify-between flex-wrap gap-1">
+                    <div className="p-2.5 rounded bg-[#151A17] border border-[#24352C] text-[#7A857E] text-[12px] flex items-center justify-between flex-wrap gap-1">
                       <span>Evidence Traceability Key:</span>
-                      <span className="text-[#159A72]">
+                      <code className="font-mono text-[#159A72] report-code">
                         {aiInsights.evidenceTraceabilityKey
                           ? aiInsights.evidenceTraceabilityKey.slice(0, 24)
                           : "VERIFIED_HISTORY"}
                         ...
-                      </span>
+                      </code>
                     </div>
                   </div>
                 </details>
@@ -540,10 +540,10 @@ export default function IntegrityPage() {
             {/* ============================================================= */}
             <div className="space-y-4">
               <div>
-                <h3 className="text-sm font-bold text-[#F7F6F1] uppercase tracking-wider font-mono">
+                <h3 className="text-[17px] sm:text-[19px] font-semibold text-[#F7F6F1] font-sans">
                   Analytical Evidence Breakdown
                 </h3>
-                <p className="text-xs text-[#7A857E] font-sans mt-0.5">
+                <p className="text-[13px] text-[#A8B3AC] font-sans mt-0.5">
                   How Gitrium interprets each audited dimension from your repository history
                 </p>
               </div>
@@ -555,39 +555,39 @@ export default function IntegrityPage() {
                   return (
                     <div
                       key={sig.id}
-                      className="p-5 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle flex flex-col justify-between space-y-3.5"
+                      className="p-5 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle flex flex-col justify-between space-y-3.5 font-sans"
                     >
                       <div>
                         {/* Header */}
-                        <div className="flex items-center justify-between mb-3 font-mono">
+                        <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
                             <IconComp className="w-4 h-4 text-[#159A72]" />
-                            <h4 className="text-sm font-bold text-[#F7F6F1]">
+                            <h4 className="text-[15px] sm:text-[16px] font-semibold text-[#F7F6F1]">
                               {sig.name || sig.category}
                             </h4>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#159A72]">{sig.score} / 100</span>
+                            <span className="text-[13px] font-semibold text-[#159A72] tabular-nums">{sig.score} / 100</span>
                             <EvidenceStrengthBadge strength={sig.label} />
                           </div>
                         </div>
 
                         {/* What Gitrium saw vs What that means */}
-                        <div className="space-y-2 text-xs font-sans">
+                        <div className="space-y-2 text-[14px]">
                           <div className="p-3 rounded-[6px] bg-[#151A17] border border-[#24352C] space-y-0.5">
-                            <span className="font-mono text-[10px] uppercase font-bold text-[#159A72] block">
-                              What Gitrium saw:
+                            <span className="text-[12px] font-semibold text-[#159A72] block">
+                              What Gitrium observed
                             </span>
-                            <p className="text-[#A8B3AC] leading-relaxed">
+                            <p className="text-[#CBD3CE] leading-[1.55]">
                               {sig.whatGitriumSaw || sig.description}
                             </p>
                           </div>
 
                           <div className="p-3 rounded-[6px] bg-[#151A17] border border-[#24352C] space-y-0.5">
-                            <span className="font-mono text-[10px] uppercase font-bold text-[#34D399] block">
-                              What that means:
+                            <span className="text-[12px] font-semibold text-[#34D399] block">
+                              What this indicates
                             </span>
-                            <p className="text-[#A8B3AC] leading-relaxed">
+                            <p className="text-[#CBD3CE] leading-[1.55]">
                               {sig.whatThisMeans || "Provides verified context about your engineering patterns over time."}
                             </p>
                           </div>
@@ -595,23 +595,23 @@ export default function IntegrityPage() {
 
                         {/* Audited Findings */}
                         {sig.findings && sig.findings.length > 0 && (
-                          <div className="space-y-1.5 pt-3 mt-3 border-t border-[#24352C] font-mono">
-                            <span className="text-[10px] uppercase font-bold text-[#7A857E] block">
-                              Audited Findings:
+                          <div className="space-y-1.5 pt-3 mt-3 border-t border-[#24352C]">
+                            <span className="text-[12px] font-semibold text-[#7A857E] block">
+                              Audited Findings
                             </span>
                             {sig.findings.map((f, fIdx) => (
-                              <div key={fIdx} className="flex items-start gap-2 text-xs text-[#A8B3AC]">
+                              <div key={fIdx} className="flex items-start gap-2 text-[13.5px] text-[#A8B3AC]">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-[#159A72] mt-0.5 shrink-0" />
-                                <span className="font-sans text-[11px] leading-relaxed">{f}</span>
+                                <span className="leading-[1.55]">{f}</span>
                               </div>
                             ))}
                           </div>
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-[#24352C]/60 flex items-center justify-between text-[11px] font-mono text-[#7A857E]">
-                        <span>Confidence Interval:</span>
-                        <span className="text-[#F7F6F1]">{sig.confidenceInterval}</span>
+                      <div className="pt-2 border-t border-[#24352C]/60 flex items-center justify-between text-[12px] text-[#7A857E]">
+                        <span>Confidence Level:</span>
+                        <span className="text-[#F7F6F1] font-medium">{sig.confidenceInterval}</span>
                       </div>
                     </div>
                   );
@@ -622,15 +622,15 @@ export default function IntegrityPage() {
             {/* ============================================================= */}
             {/* 7. HOW GITRIUM EVALUATES THIS (Methodology Visual Flow)        */}
             {/* ============================================================= */}
-            <div className="p-6 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle space-y-5">
+            <div className="p-6 rounded-[11px] border border-[#27382F] bg-[#18201C] shadow-subtle space-y-5 font-sans">
               <div>
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#159A72] block">
-                  METHODOLOGY
+                <span className="text-[12px] font-semibold text-[#159A72] block">
+                  Methodology
                 </span>
-                <h3 className="text-base sm:text-lg font-bold font-mono text-[#F7F6F1] mt-0.5">
+                <h3 className="text-[18px] sm:text-[20px] font-semibold text-[#F7F6F1] mt-0.5">
                   How Gitrium Evaluates This
                 </h3>
-                <p className="text-xs text-[#7A857E] font-sans mt-0.5">
+                <p className="text-[13.5px] text-[#A8B3AC] mt-0.5 leading-[1.55]">
                   Our evidence-based methodology from raw GitHub records to verified integrity summary
                 </p>
               </div>
@@ -647,15 +647,15 @@ export default function IntegrityPage() {
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold text-[#159A72]">
+                          <span className="text-[12px] font-semibold text-[#159A72]">
                             {step.step}
                           </span>
                           <StepIcon className="w-4 h-4 text-[#7A857E] group-hover:text-[#159A72] transition-colors" />
                         </div>
-                        <h4 className="text-xs font-bold font-mono text-[#F7F6F1]">
+                        <h4 className="text-[14px] font-semibold text-[#F7F6F1]">
                           {step.title}
                         </h4>
-                        <p className="text-[11px] text-[#A8B3AC] font-sans leading-relaxed">
+                        <p className="text-[12.5px] text-[#A8B3AC] leading-[1.5]">
                           {step.description}
                         </p>
                       </div>
