@@ -29,6 +29,193 @@ export interface SyncResult {
 // In-memory concurrency guard to prevent duplicate concurrent sync jobs for the same user
 const activeSyncJobs = new Map<string, Promise<SyncResult>>();
 
+export const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const ERROR_RETRY_COOLDOWN_MS = 60 * 1000;
+const STALE_SYNC_TIMEOUT_MS = 3 * 60 * 1000;
+
+export interface AutoSyncCheck {
+  needed: boolean;
+  reason: "PENDING" | "NEVER_SYNCED" | "STALE" | "RECENT" | "ACTIVE" | "ERROR_COOLDOWN" | "DISCONNECTED";
+  lastSyncedAt: Date | null;
+}
+
+/**
+ * Checks whether automatic GitHub synchronization should run for this user,
+ * enforcing recent-sync cooldowns, active job locks, and failure backoff.
+ */
+export async function shouldAutoSyncUser(
+  userId: string,
+  cooldownMs: number = AUTO_SYNC_COOLDOWN_MS
+): Promise<AutoSyncCheck> {
+  if (activeSyncJobs.has(userId)) {
+    return { needed: false, reason: "ACTIVE", lastSyncedAt: null };
+  }
+
+  const [ghAccount, latestRun] = await Promise.all([
+    prisma.gitHubAccount.findUnique({
+      where: { userId },
+      select: { connectionStatus: true, lastSyncedAt: true, accessToken: true },
+    }),
+    prisma.syncRun.findFirst({
+      where: { userId },
+      orderBy: { startedAt: "desc" },
+      select: { status: true, startedAt: true, completedAt: true },
+    }),
+  ]);
+
+  if (!ghAccount || ghAccount.connectionStatus !== "connected" || !ghAccount.accessToken) {
+    return { needed: false, reason: "DISCONNECTED", lastSyncedAt: ghAccount?.lastSyncedAt || null };
+  }
+
+  if (
+    latestRun?.status === "SYNCING" &&
+    Date.now() - new Date(latestRun.startedAt).getTime() < STALE_SYNC_TIMEOUT_MS
+  ) {
+    return { needed: false, reason: "ACTIVE", lastSyncedAt: ghAccount.lastSyncedAt };
+  }
+
+  if (latestRun?.status === "PENDING") {
+    return { needed: true, reason: "PENDING", lastSyncedAt: ghAccount.lastSyncedAt };
+  }
+
+  if (
+    latestRun &&
+    (latestRun.status === "FAILED" ||
+      latestRun.status === "RATE_LIMITED" ||
+      latestRun.status === "TOKEN_EXPIRED")
+  ) {
+    const errorTime = new Date(latestRun.completedAt || latestRun.startedAt).getTime();
+    if (Date.now() - errorTime < ERROR_RETRY_COOLDOWN_MS) {
+      return { needed: false, reason: "ERROR_COOLDOWN", lastSyncedAt: ghAccount.lastSyncedAt };
+    }
+  }
+
+  if (!ghAccount.lastSyncedAt) {
+    return { needed: true, reason: "NEVER_SYNCED", lastSyncedAt: null };
+  }
+
+  if (Date.now() - new Date(ghAccount.lastSyncedAt).getTime() >= cooldownMs) {
+    return { needed: true, reason: "STALE", lastSyncedAt: ghAccount.lastSyncedAt };
+  }
+
+  return { needed: false, reason: "RECENT", lastSyncedAt: ghAccount.lastSyncedAt };
+}
+
+async function resolveGitHubAccessToken(
+  userId: string,
+  githubAccessToken?: string
+): Promise<string | null> {
+  let token = githubAccessToken || "";
+  if (token && token.includes(":")) {
+    token = decryptToken(token);
+  }
+  if (!token) {
+    try {
+      const ghAccount = await prisma.gitHubAccount.findUnique({
+        where: { userId },
+        select: { accessToken: true },
+      });
+      if (ghAccount?.accessToken) {
+        token = decryptToken(ghAccount.accessToken);
+      }
+    } catch (err: any) {
+      console.warn("[GitHub Sync] Database account token lookup failed:", err?.message);
+    }
+  }
+  return token || null;
+}
+
+async function upsertRepositoryRecord(
+  userId: string,
+  repoData: NormalizedRepository,
+  markAnalyzed: boolean
+) {
+  const metadataFields = {
+    name: repoData.name,
+    fullName: repoData.fullName,
+    description: repoData.description,
+    isPrivate: repoData.isPrivate,
+    isFork: repoData.isFork,
+    primaryLanguage: repoData.primaryLanguage,
+    stars: repoData.stars,
+    forks: repoData.forks,
+    watchers: repoData.watchers,
+    openIssues: repoData.openIssues,
+    defaultBranch: repoData.defaultBranch,
+    repoUrl: repoData.repoUrl,
+    updatedAt: repoData.updatedAt,
+    pushedAt: repoData.pushedAt,
+    ...(markAnalyzed ? { analysisStatus: "completed" } : {}),
+  };
+
+  return prisma.repository.upsert({
+    where: {
+      userId_githubRepoId: {
+        userId,
+        githubRepoId: repoData.githubRepoId,
+      },
+    },
+    update: metadataFields,
+    create: {
+      userId,
+      githubRepoId: repoData.githubRepoId,
+      ...metadataFields,
+      createdAt: repoData.createdAt,
+      analysisStatus: markAnalyzed ? "completed" : "pending",
+    },
+  });
+}
+
+/**
+ * Fast repository metadata bootstrap executed immediately on OAuth callback.
+ * Indexes repository records right away without waiting for commit/PR/language fanout.
+ */
+export async function bootstrapUserRepositories(
+  userId: string,
+  githubAccessToken?: string
+): Promise<{ bootstrappedCount: number; isComplete: boolean; error?: string }> {
+  try {
+    const token = await resolveGitHubAccessToken(userId, githubAccessToken);
+    if (!token) {
+      return { bootstrappedCount: 0, isComplete: false, error: "TOKEN_MISSING" };
+    }
+
+    const octokit = createGitHubClient(token);
+    const repoResult = await fetchUserRepositoriesPaginated(octokit, { maxPages: 2, perPage: 100 });
+    const repos = repoResult.repositories;
+
+    const BATCH_SIZE = 10;
+    for (let i = 0; i < repos.length; i += BATCH_SIZE) {
+      await Promise.all(
+        repos.slice(i, i + BATCH_SIZE).map((repoData) => upsertRepositoryRecord(userId, repoData, false))
+      );
+    }
+
+    if (repos.length === 0 && repoResult.isComplete) {
+      const now = new Date();
+      await prisma.gitHubAccount.updateMany({
+        where: { userId },
+        data: { lastSyncedAt: now, totalCommits: 0, totalPRs: 0 },
+      }).catch(() => {});
+      await prisma.syncRun.updateMany({
+        where: { userId, status: "PENDING" },
+        data: {
+          status: "COMPLETED",
+          completedAt: now,
+          repositoriesProcessed: 0,
+          commitsProcessed: 0,
+          pullRequestsProcessed: 0,
+        },
+      }).catch(() => {});
+    }
+
+    return { bootstrappedCount: repos.length, isComplete: repoResult.isComplete };
+  } catch (err: any) {
+    console.warn("[GitHub Bootstrap] Non-fatal bootstrap error:", err?.message || err);
+    return { bootstrappedCount: 0, isComplete: false, error: err?.message || "BOOTSTRAP_FAILED" };
+  }
+}
+
 /**
  * Ingests and synchronizes real GitHub data for an authenticated user.
  * Normalizes and stores evidence while preventing duplicates and handling partial failures.
@@ -131,24 +318,7 @@ async function executeSync(
   };
 
   // 1. Resolve access token
-  let token = githubAccessToken;
-  if (token && token.includes(":")) {
-    token = decryptToken(token);
-  }
-
-  if (!token) {
-    try {
-      const ghAccount = await prisma.gitHubAccount.findUnique({
-        where: { userId },
-        select: { accessToken: true },
-      });
-      if (ghAccount?.accessToken) {
-        token = decryptToken(ghAccount.accessToken);
-      }
-    } catch (err: any) {
-      console.warn("[GitHub Sync] Database account token lookup failed:", err?.message);
-    }
-  }
+  const token = (await resolveGitHubAccessToken(userId, githubAccessToken)) || undefined;
 
   if (!token) {
     if (syncRunId) {
@@ -394,51 +564,7 @@ async function executeSync(
 
     try {
       // 6. Safe upsert Repository record with deduplication
-      const repository = await prisma.repository.upsert({
-        where: {
-          userId_githubRepoId: {
-            userId,
-            githubRepoId: repoData.githubRepoId,
-          },
-        },
-        update: {
-          name: repoData.name,
-          fullName: repoData.fullName,
-          description: repoData.description,
-          isPrivate: repoData.isPrivate,
-          isFork: repoData.isFork,
-          primaryLanguage: repoData.primaryLanguage,
-          stars: repoData.stars,
-          forks: repoData.forks,
-          watchers: repoData.watchers,
-          openIssues: repoData.openIssues,
-          defaultBranch: repoData.defaultBranch,
-          repoUrl: repoData.repoUrl,
-          updatedAt: repoData.updatedAt,
-          pushedAt: repoData.pushedAt,
-          analysisStatus: "completed",
-        },
-        create: {
-          userId,
-          githubRepoId: repoData.githubRepoId,
-          name: repoData.name,
-          fullName: repoData.fullName,
-          description: repoData.description,
-          isPrivate: repoData.isPrivate,
-          isFork: repoData.isFork,
-          primaryLanguage: repoData.primaryLanguage,
-          stars: repoData.stars,
-          forks: repoData.forks,
-          watchers: repoData.watchers,
-          openIssues: repoData.openIssues,
-          defaultBranch: repoData.defaultBranch,
-          repoUrl: repoData.repoUrl,
-          createdAt: repoData.createdAt,
-          updatedAt: repoData.updatedAt,
-          pushedAt: repoData.pushedAt,
-          analysisStatus: "completed",
-        },
-      });
+      const repository = await upsertRepositoryRecord(userId, repoData, true);
 
       // 7. Upsert Languages & prune removed languages
       const langNames = languages.map((l) => l.name);

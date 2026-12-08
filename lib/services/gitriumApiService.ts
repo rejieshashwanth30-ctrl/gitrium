@@ -676,24 +676,41 @@ class ProductionGitriumApiService implements IGitriumService {
     return this.getRepositories(query, language);
   }
 
-  async triggerGitHubSync(): Promise<{ success: boolean; message: string; status?: string }> {
-    try {
-      this.clearCache();
-      const res = await fetch("/api/github/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json();
-      this.clearCache();
-      return {
-        success: Boolean(res.ok && data.success),
-        message: data.message || data.error || (res.ok ? "GitHub sync complete" : "GitHub sync failed"),
-        status: data.status || (res.ok ? "SYNCED" : "FAILED"),
-      };
-    } catch (e: any) {
-      this.clearCache();
-      return { success: false, message: e?.message || "GitHub sync failed", status: "FAILED" };
+  private activeSyncPromise: Promise<{ success: boolean; message: string; status?: string; skipped?: boolean; reason?: string }> | null = null;
+
+  async triggerGitHubSync(options?: {
+    mode?: "auto" | "manual";
+  }): Promise<{ success: boolean; message: string; status?: string; skipped?: boolean; reason?: string }> {
+    if (this.activeSyncPromise) {
+      return this.activeSyncPromise;
     }
+
+    const endpoint = options?.mode === "auto" ? "/api/github/sync?mode=auto" : "/api/github/sync";
+    this.activeSyncPromise = (async () => {
+      try {
+        this.clearCache();
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await res.json();
+        this.clearCache();
+        return {
+          success: Boolean(res.ok && data.success),
+          message: data.message || data.error || (res.ok ? "GitHub sync complete" : "GitHub sync failed"),
+          status: data.status || (res.ok ? "SYNCED" : "FAILED"),
+          skipped: Boolean(data.skipped),
+          reason: data.reason,
+        };
+      } catch (e: any) {
+        this.clearCache();
+        return { success: false, message: e?.message || "GitHub sync failed", status: "FAILED" };
+      } finally {
+        this.activeSyncPromise = null;
+      }
+    })();
+
+    return this.activeSyncPromise;
   }
 
   async selectRepositories(repositoryIds: string[]): Promise<{ success: boolean; selectedCount: number }> {

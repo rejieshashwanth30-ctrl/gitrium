@@ -22,9 +22,34 @@ export async function GET(request: Request) {
   const error = searchParams.get("error");
   const errorDescription = searchParams.get("error_description");
 
-  // Safe redirect path validation (protect against open redirects)
-  const rawNext = searchParams.get("next") ?? "/select-repositories";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/select-repositories";
+  // Safe redirect path validation (protect against open redirects and never return auth users to `/`)
+  const cookieHeader = request.headers.get("cookie") || "";
+  const cookieMatch = cookieHeader.match(/(?:^|;\s*)gitrium_oauth_next=([^;]+)/);
+  let cookieNext: string | null = null;
+  if (cookieMatch?.[1]) {
+    try {
+      cookieNext = decodeURIComponent(cookieMatch[1]);
+    } catch {
+      cookieNext = null;
+    }
+  }
+  const hasExplicitNext = Boolean(searchParams.get("next") || cookieNext);
+  const rawNext = searchParams.get("next") || cookieNext || "/dashboard";
+  const isSafeInternalNext =
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/\\") &&
+    rawNext !== "/" &&
+    rawNext !== "/login" &&
+    rawNext !== "/signup" &&
+    rawNext !== "/select-repositories";
+  const next = isSafeInternalNext ? rawNext : "/dashboard";
+
+  const redirectAndClearOAuthCookie = (targetUrl: string) => {
+    const res = NextResponse.redirect(targetUrl);
+    res.cookies.set("gitrium_oauth_next", "", { path: "/", maxAge: 0, sameSite: "lax" });
+    return res;
+  };
 
   // 1. Handle token_hash / OTP confirmation links (direct email signup confirmations)
   if (tokenHash && type) {
@@ -149,19 +174,38 @@ export async function GET(request: Request) {
               },
             });
 
-            await tx.syncRun.create({
+            const pendingSync = await tx.syncRun.create({
               data: {
                 userId: profile.id,
                 status: "PENDING",
               },
             });
+            return pendingSync;
           });
 
           invalidateUserProfileCache(data.user.id);
           invalidateUserProfileCache(profile.id);
 
+          // Automatically bootstrap repository metadata immediately during OAuth callback
+          // so the user lands directly on /dashboard with repositories populated (no manual sync needed).
+          try {
+            const { bootstrapUserRepositories, syncUserGitHubData } = await import("@/lib/ingestion/githubIngestion");
+            const bootstrap = await bootstrapUserRepositories(profile.id, providerToken);
+            if (bootstrap.bootstrappedCount > 0 && bootstrap.bootstrappedCount <= 5) {
+              await Promise.race([
+                syncUserGitHubData(profile.id, providerToken).then(async () => {
+                  const { computeUserSkills } = await import("@/lib/analysis/skillAnalysis");
+                  await computeUserSkills(profile.id).catch(() => {});
+                }),
+                new Promise((resolve) => setTimeout(resolve, 3500)),
+              ]);
+            }
+          } catch (bootstrapErr) {
+            console.warn(`[GITHUB_OAUTH] [${requestId}] Auto-bootstrap deferred to dashboard:`, bootstrapErr);
+          }
+
           console.log(`[GITHUB_OAUTH] [${requestId}] Successfully connected @${verification.user.login}. Redirecting to ${next}`);
-          return NextResponse.redirect(`${origin}${next}`);
+          return redirectAndClearOAuthCookie(`${origin}${next}`);
         } else {
           console.error(`[GITHUB_OAUTH] [${requestId}] Token verification failed: ${verification.error}`);
           const errCategory =
@@ -191,8 +235,23 @@ export async function GET(request: Request) {
           const decrypted = decryptToken(existingAccount.accessToken);
           const recheck = await verifyGitHubAccessToken(decrypted);
           if (recheck.valid) {
+            // Ensure returning users also have fresh repository metadata or pending auto-sync trigger
+            try {
+              const { shouldAutoSyncUser, bootstrapUserRepositories } = await import("@/lib/ingestion/githubIngestion");
+              const check = await shouldAutoSyncUser(profile.id);
+              if (check.needed) {
+                await bootstrapUserRepositories(profile.id, decrypted);
+                if (check.reason !== "PENDING") {
+                  await prisma.syncRun.create({
+                    data: { userId: profile.id, status: "PENDING" },
+                  }).catch(() => {});
+                }
+              }
+            } catch (err) {
+              console.warn(`[AUTH_CALLBACK] [${requestId}] Returning auto-sync bootstrap notice:`, err);
+            }
             console.log(`[AUTH_CALLBACK] [${requestId}] Existing connected GitHub token verified. Redirecting to ${next}`);
-            return NextResponse.redirect(`${origin}${next}`);
+            return redirectAndClearOAuthCookie(`${origin}${next}`);
           }
           // Stored token is no longer valid — mark disconnected and prompt reconnect
           await prisma.gitHubAccount.update({
@@ -209,16 +268,16 @@ export async function GET(request: Request) {
           );
         }
 
-        // If the user explicitly requested /select-repositories without a GitHub token, surface missing token error
-        if (next === "/select-repositories" && searchParams.get("next")) {
-          return NextResponse.redirect(
+        // If OAuth finished for dashboard/select-repositories without a GitHub token, prompt GitHub connection cleanly
+        if ((next === "/dashboard" || next === "/select-repositories") && hasExplicitNext) {
+          return redirectAndClearOAuthCookie(
             `${origin}/github-connect?error=GITHUB_TOKEN_MISSING&request_id=${requestId}`
           );
         }
 
         // Email confirmed / session verified: redirect to GitHub connect step cleanly
         console.log(`[AUTH_CALLBACK] [${requestId}] Session verified. Redirecting to github-connect.`);
-        return NextResponse.redirect(`${origin}/github-connect?confirmed=true&email_verified=true`);
+        return redirectAndClearOAuthCookie(`${origin}/github-connect?confirmed=true&email_verified=true`);
       }
     } catch (err: any) {
       console.error(`[GITHUB_OAUTH] [${requestId}] Unexpected error during callback processing:`, {

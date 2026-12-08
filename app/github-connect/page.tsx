@@ -88,7 +88,7 @@ function GitHubConnectContent() {
     setIsConnecting(true);
     setLocalError(null);
     try {
-      await initiateGitHubConnect("/select-repositories");
+      await initiateGitHubConnect("/dashboard");
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : "Failed to initiate GitHub authorization.");
       setIsConnecting(false);
@@ -112,7 +112,7 @@ function GitHubConnectContent() {
           {/* Step Indicator */}
           <div className="flex items-center justify-between pb-4 border-b border-[#EFEEE8] text-xs font-mono">
             <span className="text-[#159A72] font-bold">STEP 01 OF 02: AUTHORIZATION</span>
-            <span className="text-[#7A857E]">NEXT: REPOSITORY SELECTION</span>
+            <span className="text-[#7A857E]">NEXT: AUTOMATIC SYNC &amp; DASHBOARD</span>
           </div>
 
           {/* Email Confirmation Success Banner */}

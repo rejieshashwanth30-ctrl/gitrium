@@ -9,10 +9,18 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const next = url.searchParams.get("next") || "/select-repositories";
+  const rawNext = url.searchParams.get("next") || "/dashboard";
 
-  // Prevent open redirect vulnerabilities: strictly allow internal relative paths
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/select-repositories";
+  // Prevent open redirect vulnerabilities and never bounce authenticated users back to `/`
+  const isSafeRelative =
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/\\") &&
+    rawNext !== "/" &&
+    rawNext !== "/login" &&
+    rawNext !== "/signup" &&
+    rawNext !== "/select-repositories";
+  const safeNext = isSafeRelative ? rawNext : "/dashboard";
 
   // Determine application origin dynamically
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "localhost:3000";

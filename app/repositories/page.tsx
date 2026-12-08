@@ -159,12 +159,12 @@ export default function RepositoriesPage() {
               <GitFork className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold font-mono text-[#F7F6F1]">
-              {!githubConnected ? "GitHub not connected." : "GitHub synchronization in progress."}
+              {!githubConnected ? "GitHub not connected." : "Syncing your repositories automatically."}
             </h3>
             <p className="text-xs text-[#A8B3AC] font-mono max-w-md mx-auto">
               {!githubConnected
                 ? "Connect GitHub to begin your analysis and import your public and private repositories."
-                : "Your analysis will appear after synchronization completes. Click 'Sync GitHub' to poll latest commits."}
+                : "Your repositories and commit evidence load automatically as background synchronization finishes."}
             </p>
             {!githubConnected && (
               <div className="pt-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
@@ -28,6 +28,7 @@ import {
   AlertCircle,
   RefreshCw,
   Github,
+  Loader2,
 } from "lucide-react";
 
 // ============================================================================
@@ -47,6 +48,7 @@ function DashboardHeaderAndTelemetry({
   latestSyncStatus,
   latestSyncError,
   isSyncing,
+  syncPhase,
   onSync,
 }: {
   onRunAnalysis: () => void;
@@ -61,6 +63,7 @@ function DashboardHeaderAndTelemetry({
   latestSyncStatus: string | null;
   latestSyncError: string | null;
   isSyncing: boolean;
+  syncPhase: "idle" | "connecting" | "syncing" | "ready" | "error";
   onSync: () => void;
 }) {
   const isIncompleteSync =
@@ -76,10 +79,17 @@ function DashboardHeaderAndTelemetry({
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             {githubConnected ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[11px] font-mono font-medium text-[#159A72]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#159A72] animate-pulse" />
-                GitHub Connected
-              </span>
+              isSyncing ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#159A72]/50 text-[11px] font-mono font-medium text-[#159A72]">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  {syncPhase === "connecting" ? "Connecting to GitHub..." : "Syncing your repositories..."}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] bg-[#18352B] border border-[#27382F] text-[11px] font-mono font-medium text-[#159A72]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#159A72] animate-pulse" />
+                  {syncPhase === "ready" ? "Repositories ready" : "GitHub Connected"}
+                </span>
+              )
             ) : (
               <Link
                 href="/github-connect"
@@ -90,7 +100,7 @@ function DashboardHeaderAndTelemetry({
               </Link>
             )}
             <span className="text-[11px] text-[#7A857E] font-mono">
-              • {githubConnected ? (repositoriesCount > 0 ? `${repositoriesCount} projects connected` : "No repositories synced yet") : "Connect GitHub to get started"}
+              • {githubConnected ? (repositoriesCount > 0 ? `${repositoriesCount} projects connected` : isSyncing ? "Indexing repositories..." : "No repositories found yet") : "Connect GitHub to get started"}
             </span>
             {lastSyncedAt && (
               <span className="text-[11px] text-[#7A857E] font-mono">
@@ -120,15 +130,14 @@ function DashboardHeaderAndTelemetry({
           <Button
             variant="emerald"
             size="md"
-            onClick={onSync}
-            isLoading={isSyncing}
-            className="order-1 gap-2 bg-[#087453] hover:bg-[#159A72] text-white border-none shadow-xs text-xs sm:text-sm h-10 px-3 sm:px-4 justify-center col-span-1"
+            onClick={onRunAnalysis}
+            className="order-1 col-span-2 sm:col-span-1 gap-2 bg-[#087453] hover:bg-[#159A72] text-white border-none shadow-xs text-xs sm:text-sm h-10 px-4 justify-center"
           >
-            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-            <span className="whitespace-nowrap">{isSyncing ? "Syncing..." : "Sync GitHub"}</span>
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span className="whitespace-nowrap">Run Project Analysis</span>
           </Button>
 
-          <Link href="/reports" className="order-2 sm:order-3 col-span-1 w-full">
+          <Link href="/reports" className="order-2 col-span-1 w-full sm:w-auto">
             <Button
               variant="outline"
               size="md"
@@ -141,11 +150,13 @@ function DashboardHeaderAndTelemetry({
           <Button
             variant="outline"
             size="md"
-            onClick={onRunAnalysis}
-            className="order-3 sm:order-2 col-span-2 sm:col-span-1 gap-2 border-[#2E3E34] bg-[#151A17] hover:bg-[#24352C] text-[#F7F6F1] text-xs sm:text-sm h-10 px-4 justify-center"
+            onClick={onSync}
+            disabled={isSyncing}
+            title="Refresh GitHub data"
+            className="order-3 col-span-1 gap-2 border-[#2E3E34] bg-[#151A17] hover:bg-[#24352C] text-[#A8B3AC] hover:text-[#F7F6F1] text-xs sm:text-sm h-10 px-3 sm:px-3.5 justify-center"
           >
-            <Sparkles className="w-4 h-4 text-[#159A72] shrink-0" />
-            <span className="whitespace-nowrap">Run Project Analysis</span>
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? "animate-spin text-[#159A72]" : ""}`} />
+            <span className="whitespace-nowrap">{isSyncing ? "Syncing..." : "Refresh"}</span>
           </Button>
         </div>
       </div>
@@ -214,7 +225,9 @@ function DashboardHeaderAndTelemetry({
 export default function DashboardPage() {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncPhase, setSyncPhase] = useState<"idle" | "connecting" | "syncing" | "ready" | "error">("idle");
   const [syncFeedback, setSyncFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const autoSyncTriggeredRef = useRef(false);
   const [developerName, setDeveloperName] = useState("Developer");
   const [githubConnected, setGithubConnected] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -236,7 +249,42 @@ export default function DashboardPage() {
     integrityScore: 0,
   });
 
-  const fetchLiveDashboard = async () => {
+  const runSync = async (mode: "auto" | "manual") => {
+    setIsSyncing(true);
+    setSyncPhase(mode === "auto" ? "connecting" : "syncing");
+    if (mode === "manual") {
+      setSyncFeedback(null);
+    }
+    try {
+      const phaseTimer = setTimeout(() => setSyncPhase((prev) => (prev === "connecting" ? "syncing" : prev)), 400);
+      const result = await gitriumApi.triggerGitHubSync({ mode });
+      clearTimeout(phaseTimer);
+
+      if (result.success) {
+        setSyncPhase("ready");
+        if (mode === "manual") {
+          setSyncFeedback({ type: "success", text: result.message });
+        }
+        await fetchLiveDashboard({ skipAutoSync: true });
+      } else {
+        setSyncPhase("error");
+        setSyncFeedback({
+          type: "error",
+          text: result.message || "GitHub sync paused. Your session remains active.",
+        });
+      }
+    } catch {
+      setSyncPhase("error");
+      setSyncFeedback({
+        type: "error",
+        text: "Automatic sync encountered a temporary issue. Your session remains active.",
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const fetchLiveDashboard = async (options?: { skipAutoSync?: boolean }) => {
     try {
       const summary = await gitriumApi.getDashboardSummary();
       if (summary) {
@@ -257,6 +305,25 @@ export default function DashboardPage() {
           evidenceSignalsCount: summary.evidenceSignalsCount,
           integrityScore: summary.integrityScore,
         });
+
+        // Automatically synchronize connected accounts without requiring manual Sync clicks
+        const isStaleSync =
+          !summary.lastSyncedAt ||
+          Date.now() - new Date(summary.lastSyncedAt).getTime() > 5 * 60 * 1000;
+        const needsAutoSync =
+          !options?.skipAutoSync &&
+          summary.githubConnected &&
+          !autoSyncTriggeredRef.current &&
+          summary.latestSyncStatus !== "RATE_LIMITED" &&
+          summary.latestSyncStatus !== "TOKEN_EXPIRED" &&
+          (summary.latestSyncStatus === "PENDING" ||
+            summary.latestSyncStatus === "SYNCING" ||
+            isStaleSync);
+
+        if (needsAutoSync) {
+          autoSyncTriggeredRef.current = true;
+          void runSync("auto");
+        }
       }
 
       // Fetch AI evidence interpretation in background
@@ -291,23 +358,7 @@ export default function DashboardPage() {
   }, []);
 
   const handleTriggerSync = async () => {
-    setIsSyncing(true);
-    setSyncFeedback(null);
-    try {
-      const result = await gitriumApi.triggerGitHubSync();
-      setSyncFeedback({
-        type: result.success ? "success" : "error",
-        text: result.message,
-      });
-      await fetchLiveDashboard();
-    } catch {
-      setSyncFeedback({
-        type: "error",
-        text: "Sync encountered an error. Please verify network and GitHub OAuth connection.",
-      });
-    } finally {
-      setIsSyncing(false);
-    }
+    await runSync("manual");
   };
 
   const totalContributions = summaryMetrics.totalContributions;
@@ -353,6 +404,7 @@ export default function DashboardPage() {
           latestSyncStatus={latestSyncStatus}
           latestSyncError={latestSyncError}
           isSyncing={isSyncing}
+          syncPhase={syncPhase}
           onSync={handleTriggerSync}
         />
 
@@ -416,35 +468,78 @@ export default function DashboardPage() {
           </div>
 
           {repositories.length === 0 ? (
-            <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center space-y-3">
-              <div className="w-10 h-10 rounded-[8px] bg-[#151A17] border border-[#2E3E34] text-[#159A72] flex items-center justify-center mx-auto">
-                <GitFork className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold font-mono text-[#F7F6F1]">
-                {!githubConnected
-                  ? "GitHub not connected"
-                  : "GitHub synchronization pending"}
-              </h3>
-              <p className="text-xs text-[#A8B3AC] font-mono max-w-md mx-auto">
-                {!githubConnected
-                  ? "Connect GitHub to begin your analysis and index your engineering evidence."
-                  : "Click 'Sync GitHub' above to ingest and analyze your active repositories."}
-              </p>
-              {!githubConnected && (
-                <div className="pt-2">
-                  <Link href="/github-connect">
-                    <Button
-                      variant="emerald"
-                      size="sm"
-                      className="gap-2 bg-[#087453] hover:bg-[#159A72] text-white"
-                    >
-                      <Github className="w-4 h-4" />
-                      <span>Connect GitHub Account</span>
-                    </Button>
-                  </Link>
+            (isLoading || isSyncing) && (githubConnected || isLoading) ? (
+              <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-mono text-[#159A72]">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>
+                    {syncPhase === "connecting"
+                      ? "Connecting to GitHub..."
+                      : "Syncing your repositories automatically..."}
+                  </span>
                 </div>
-              )}
-            </div>
+                <div className="space-y-3">
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="p-4 rounded-[8px] bg-[#151A17] border border-[#24352C] animate-pulse flex items-center justify-between gap-4"
+                    >
+                      <div className="space-y-2 flex-1">
+                        <div className="h-3.5 w-40 rounded bg-[#24352C]" />
+                        <div className="h-2.5 w-64 rounded bg-[#1E2B24]" />
+                      </div>
+                      <div className="h-3 w-24 rounded bg-[#24352C]" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-8 text-center space-y-3">
+                <div className="w-10 h-10 rounded-[8px] bg-[#151A17] border border-[#2E3E34] text-[#159A72] flex items-center justify-center mx-auto">
+                  <GitFork className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm font-bold font-mono text-[#F7F6F1]">
+                  {!githubConnected
+                    ? "GitHub not connected"
+                    : syncPhase === "error"
+                    ? "Automatic sync paused"
+                    : "No repositories found yet"}
+                </h3>
+                <p className="text-xs text-[#A8B3AC] font-mono max-w-md mx-auto">
+                  {!githubConnected
+                    ? "Connect GitHub to begin your analysis and index your engineering evidence."
+                    : syncPhase === "error"
+                    ? latestSyncError || "We couldn't finish loading your repositories right now."
+                    : "Your GitHub account is connected, and no accessible repositories were returned."}
+                </p>
+                {!githubConnected ? (
+                  <div className="pt-2">
+                    <Link href="/github-connect">
+                      <Button
+                        variant="emerald"
+                        size="sm"
+                        className="gap-2 bg-[#087453] hover:bg-[#159A72] text-white"
+                      >
+                        <Github className="w-4 h-4" />
+                        <span>Connect GitHub Account</span>
+                      </Button>
+                    </Link>
+                  </div>
+                ) : syncPhase === "error" ? (
+                  <div className="pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleTriggerSync}
+                      className="gap-2 border-[#2E3E34] bg-[#151A17] hover:bg-[#24352C] text-[#F7F6F1]"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Retry Automatic Sync</span>
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )
           ) : (
             <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] divide-y divide-[#24352C] shadow-subtle overflow-hidden">
               {repositories.slice(0, 5).map((repo) => (
@@ -500,10 +595,14 @@ export default function DashboardPage() {
             {skills.length === 0 ? (
               <div className="rounded-[11px] border border-[#27382F] bg-[#18201C] p-6 text-center space-y-2">
                 <p className="text-xs font-mono text-[#A8B3AC]">
-                  Connect your GitHub account to analyze your skills.
+                  {githubConnected
+                    ? isSyncing || isLoading
+                      ? "Calculating skills from your synchronized repositories..."
+                      : "No skill signals recorded yet."
+                    : "Connect your GitHub account to analyze your skills."}
                 </p>
                 <p className="text-[11px] font-sans text-[#7A857E]">
-                  Skills are calculated from your real project commits and code activity once GitHub is connected.
+                  Skills are calculated from your real project commits and code activity automatically once GitHub is connected.
                 </p>
               </div>
             ) : (

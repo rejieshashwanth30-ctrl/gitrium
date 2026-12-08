@@ -7,9 +7,32 @@
 
 import { createClient } from "@/utils/supabase/client";
 
-export async function initiateGitHubConnect(callbackPath = "/select-repositories"): Promise<void> {
+function normalizeAuthNextPath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    trimmed === "/" ||
+    trimmed === "/login" ||
+    trimmed === "/signup" ||
+    trimmed === "/select-repositories"
+  ) {
+    return "/dashboard";
+  }
+  return trimmed;
+}
+
+export async function initiateGitHubConnect(callbackPath = "/dashboard"): Promise<void> {
   const origin = window.location.origin;
-  const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent(callbackPath)}`;
+  const safeNext = normalizeAuthNextPath(callbackPath);
+  // Store intended post-auth route in a short-lived cookie so /auth/callback can stay
+  // clean without query-param allowlist mismatches in Supabase redirecting back to `/`.
+  if (typeof document !== "undefined") {
+    const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `gitrium_oauth_next=${encodeURIComponent(safeNext)}; Path=/; SameSite=Lax; Max-Age=600${secureFlag}`;
+  }
+  const redirectTo = `${origin}/auth/callback`;
   const scopes = "read:user user:email repo";
 
   const supabase = createClient();
@@ -75,5 +98,5 @@ export async function initiateGitHubConnect(callbackPath = "/select-repositories
   }
 
   // 3. Fallback to server route
-  window.location.href = `/api/auth/github?next=${encodeURIComponent(callbackPath)}`;
+  window.location.href = `/api/auth/github?next=${encodeURIComponent(safeNext)}`;
 }

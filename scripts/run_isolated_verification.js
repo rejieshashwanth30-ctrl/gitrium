@@ -14,6 +14,7 @@ const tempTsConfig = path.join(rootDir, ".tsconfig.isolated-verify.json");
 const files = [
   "lib/security/encryption.ts",
   "lib/auth/profileService.ts",
+  "lib/auth/redirect.ts",
   "lib/analysis/integrityAnalysis.ts",
   "lib/analysis/skillAnalysis.ts",
   "lib/analysis/technologyAnalysis.ts",

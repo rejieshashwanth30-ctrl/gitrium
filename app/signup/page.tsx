@@ -23,7 +23,7 @@ export default function SignupPage() {
     setIsLoading(true);
     setError(null);
     try {
-      await initiateGitHubConnect("/github-connect");
+      await initiateGitHubConnect("/dashboard");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "GitHub signup failed";
       setError(message);

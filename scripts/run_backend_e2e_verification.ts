@@ -367,7 +367,12 @@ async function runTests() {
   const { verifyGitHubAccessToken } = require(path.join(compiledOutDir, "lib/github/verifyToken"));
   const { fetchUserRepositoriesPaginated } = require(path.join(compiledOutDir, "lib/github/repositories"));
   const { fetchRepositoryCommitsPaginated } = require(path.join(compiledOutDir, "lib/github/commits"));
-  const { syncUserGitHubData } = require(path.join(compiledOutDir, "lib/ingestion/githubIngestion"));
+  const {
+    syncUserGitHubData,
+    bootstrapUserRepositories,
+    shouldAutoSyncUser,
+  } = require(path.join(compiledOutDir, "lib/ingestion/githubIngestion"));
+  const { sanitizeRedirectPath, extractSafeNextFromCookie } = require(path.join(compiledOutDir, "lib/auth/redirect"));
 
   // 1. Encryption security & tamper detection
   const rawToken = "gho_isolatedTestTokenValue_123456";
@@ -607,7 +612,110 @@ async function runTests() {
   assert.ok(p1GhAfterSync?.lastSyncedAt instanceof Date, "GitHubAccount.lastSyncedAt updated after sync");
   console.log("✔ [FLOW 4] Concurrent sync deduplication, deleted-repo pruning, and lastSyncedAt update verified");
 
-  console.log("\n=== ALL 9 ISOLATED REAL-CODE VERIFICATION CHECKS PASSED ===\n");
+  // 10. OAuth & post-login redirect sanitization (never bounces auth users back to `/` or open redirects)
+  assert.equal(sanitizeRedirectPath(null), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/login"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/signup"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/select-repositories"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("https://evil.com/steal"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("//evil.com/steal"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/\\evil.com/steal"), "/dashboard");
+  assert.equal(sanitizeRedirectPath("/evidence?filter=core"), "/evidence?filter=core");
+  assert.equal(extractSafeNextFromCookie(encodeURIComponent("/repositories")), "/repositories");
+  assert.equal(extractSafeNextFromCookie(encodeURIComponent("/")), "/dashboard");
+  console.log("✔ [FLOW 7] Post-auth redirect sanitization blocks open redirects and `/` bounce");
+
+  // 11. Automatic callback repository bootstrap & sync cooldown/error-backoff checks
+  globalThis.fetch = (async (input: any) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (url.includes("/user/repos")) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 2002,
+            name: "auto-synced-service",
+            full_name: "alexdev/auto-synced-service",
+            description: "Bootstrapped immediately on callback",
+            private: false,
+            fork: false,
+            language: "Go",
+            stargazers_count: 10,
+            forks_count: 2,
+            watchers_count: 10,
+            open_issues_count: 0,
+            default_branch: "main",
+            html_url: "https://github.com/alexdev/auto-synced-service",
+            created_at: "2025-02-01T00:00:00Z",
+            updated_at: "2026-11-20T00:00:00Z",
+            pushed_at: "2026-11-20T00:00:00Z",
+          },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({}), { status: 404 });
+  }) as any;
+
+  // Bootstrap twice -> no duplicates, repo 2002 persisted
+  const boot1 = await bootstrapUserRepositories(p1.id, "gho_valid_mock_token");
+  const boot2 = await bootstrapUserRepositories(p1.id, "gho_valid_mock_token");
+  globalThis.fetch = originalFetch;
+
+  assert.equal(boot1.bootstrappedCount, 1);
+  assert.equal(boot2.bootstrappedCount, 1);
+  const reposAfterBootstrap = store.repositories.filter((r) => r.userId === p1.id && r.githubRepoId === "2002");
+  assert.equal(reposAfterBootstrap.length, 1, "Repeated bootstrap calls must not duplicate repository rows");
+
+  // Error fallback without token never throws
+  const bootNoToken = await bootstrapUserRepositories("nonexistent_profile_id");
+  assert.equal(bootNoToken.error, "TOKEN_MISSING");
+
+  // Auto-sync cooldown checks
+  store.syncRuns.push({
+    id: cuid("sync"),
+    userId: p1.id,
+    status: "COMPLETED",
+    startedAt: new Date(),
+    completedAt: new Date(),
+  });
+  const recentCheck = await shouldAutoSyncUser(p1.id);
+  assert.equal(recentCheck.needed, false);
+  assert.equal(recentCheck.reason, "RECENT");
+
+  store.syncRuns.push({
+    id: cuid("sync"),
+    userId: p1.id,
+    status: "PENDING",
+    startedAt: new Date(),
+  });
+  const pendingCheck = await shouldAutoSyncUser(p1.id);
+  assert.equal(pendingCheck.needed, true);
+  assert.equal(pendingCheck.reason, "PENDING");
+
+  store.syncRuns.push({
+    id: cuid("sync"),
+    userId: p1.id,
+    status: "SYNCING",
+    startedAt: new Date(),
+  });
+  const activeCheck = await shouldAutoSyncUser(p1.id);
+  assert.equal(activeCheck.needed, false);
+  assert.equal(activeCheck.reason, "ACTIVE");
+
+  store.syncRuns.push({
+    id: cuid("sync"),
+    userId: p1.id,
+    status: "RATE_LIMITED",
+    startedAt: new Date(),
+    completedAt: new Date(),
+  });
+  const backoffCheck = await shouldAutoSyncUser(p1.id);
+  assert.equal(backoffCheck.needed, false);
+  assert.equal(backoffCheck.reason, "ERROR_COOLDOWN");
+  console.log("✔ [FLOW 8] Auto-bootstrap deduplication & sync cooldown/concurrency/backoff verified");
+
+  console.log("\n=== ALL 11 ISOLATED REAL-CODE VERIFICATION CHECKS PASSED ===\n");
 }
 
 runTests().catch((err) => {

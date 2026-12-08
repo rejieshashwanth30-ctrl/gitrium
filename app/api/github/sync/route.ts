@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/profileService";
-import { syncUserGitHubData } from "@/lib/ingestion/githubIngestion";
+import { syncUserGitHubData, shouldAutoSyncUser } from "@/lib/ingestion/githubIngestion";
 import { computeUserSkills } from "@/lib/analysis/skillAnalysis";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const supabase = createClient();
     const {
@@ -72,6 +72,25 @@ export async function POST() {
     const profile = await ensureUserProfile(user);
     if (!profile) {
       return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+    }
+
+    const url = new URL(request.url);
+    const isAutoMode = url.searchParams.get("mode") === "auto";
+    if (isAutoMode) {
+      const autoCheck = await shouldAutoSyncUser(profile.id);
+      if (!autoCheck.needed) {
+        return NextResponse.json({
+          success: true,
+          skipped: true,
+          reason: autoCheck.reason,
+          status: autoCheck.reason === "ACTIVE" ? "SYNCING" : "ALREADY_SYNCED",
+          syncedAt: autoCheck.lastSyncedAt,
+          message:
+            autoCheck.reason === "ACTIVE"
+              ? "GitHub repository synchronization is already in progress."
+              : "GitHub repositories are already up to date.",
+        });
+      }
     }
 
     // Attempt to extract provider_token from session if available

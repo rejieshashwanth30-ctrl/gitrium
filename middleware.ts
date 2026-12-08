@@ -26,6 +26,18 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // 1b. If OAuth provider/Supabase ever falls back to Site URL `/` with an auth code or error,
+  // forward straight into /auth/callback so session exchange, GitHub sync, and /dashboard redirect still run.
+  if (
+    pathname === "/" &&
+    (request.nextUrl.searchParams.has("code") ||
+      request.nextUrl.searchParams.has("error") ||
+      request.nextUrl.searchParams.has("token_hash"))
+  ) {
+    const callbackUrl = new URL(`/auth/callback${request.nextUrl.search}`, request.url);
+    return NextResponse.redirect(callbackUrl);
+  }
+
   // 2. Refresh Supabase auth session and update cookies for pages
   const { supabaseResponse, user } = await updateSession(request);
 
